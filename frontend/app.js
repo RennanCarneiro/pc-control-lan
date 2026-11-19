@@ -235,3 +235,12 @@ document.querySelectorAll('[data-action]').forEach((button) => {
   try { await api('/api/status'); showDashboard(); }
   catch (_) { showLogin(); }
 })();
+
+// Ativa instalação/experiência PWA somente em contexto seguro.
+// O service worker nunca intercepta nem armazena respostas de /api/*.
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', {scope: '/'})
+      .catch(error => console.warn('PWA indisponível:', error));
+  }, {once: true});
+}
