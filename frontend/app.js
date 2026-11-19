@@ -121,10 +121,14 @@ function showDashboard() {
   setDashboardSection('home');
   refreshStatus();
   refreshVolume();
+  refreshApps();
   if (pollHandle !== null) clearInterval(pollHandle);
   pollHandle = setInterval(() => {
     refreshStatus();
     refreshVolume();
+    if ($('#advanced-monitoring').open && Date.now() - advancedLastSync > 12000) {
+      refreshAdvancedStatus();
+    }
   }, 5000);
 }
 
@@ -467,7 +471,20 @@ function createAppCard(app) {
 
   openButton.addEventListener('click', () => sendCommand('launch'));
   closeButton.addEventListener('click', () => sendCommand('close'));
-  controls.append(openButton, closeButton);
+  const favoriteButton = document.createElement('button');
+  favoriteButton.type = 'button';
+  favoriteButton.className = 'app-favorite';
+  const starred = favoriteAppIds.has(app.id);
+  favoriteButton.textContent = starred ? '★' : '☆';
+  favoriteButton.setAttribute('aria-pressed', String(starred));
+  favoriteButton.setAttribute('aria-label',
+    starred ? 'Remover ' + app.name + ' dos favoritos'
+    : 'Adicionar ' + app.name + ' aos favoritos');
+  favoriteButton.title = starred ? 'Remover dos favoritos' : 'Adicionar aos favoritos';
+  favoriteButton.disabled = !app.available && !starred;
+  favoriteButton.addEventListener('click', () => toggleFavorite(app.id));
+
+  controls.append(favoriteButton, openButton, closeButton);
   card.append(symbol, description, controls);
   return card;
 }
@@ -490,6 +507,8 @@ async function refreshApps() {
       a.name.localeCompare(b.name, 'pt-BR')
     );
     renderAppsCatalog();
+    renderFavoriteApps();
+    renderRoutineDescriptions();
   } catch (error) {
     if (dashboard.hidden) return;
     loading.textContent = 'Não foi possível carregar os aplicativos.';
