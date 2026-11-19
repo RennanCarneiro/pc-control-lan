@@ -116,7 +116,7 @@ Os limites são salvos **no iPhone**: temperatura da CPU (padrão 85 °C),
 temperatura da GPU (85 °C) e uso de disco (90%). Em Ferramentas o painel
 mostra alertas quando dados recentes ultrapassam os limites. **Não há
 notificações push** ou monitoramento ativo no iPhone com a PWA fechada;
-a verificação ocorre ao abrir Ferramentas ou tocar **Verificar agora**.
+a verificação ocorre ao abrir Ferramentas, a cada 30 segundos enquanto a aba estiver visível, ou ao tocar **Verificar agora**.
 São avisos informativos e não substituem software de proteção térmica do PC.
 
 ### Instalar e validar
