@@ -47,7 +47,7 @@ class MonitoringTests(unittest.TestCase):
 
     def test_gpu_without_nvidia_smi_is_optional(self):
         with patch("monitoring.shutil.which", return_value=None):
-            with patch.object(monitoring.os, "name", "posix"):
+            with patch("monitoring.Path.is_file", return_value=False):
                 self.assertIsNone(monitoring._gpu_snapshot())
 
     def test_gpu_csv_snapshot(self):
