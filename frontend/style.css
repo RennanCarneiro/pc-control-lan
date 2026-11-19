@@ -73,3 +73,82 @@ button:focus-visible,input:focus-visible{outline:3px solid #9ecbb7;outline-offse
 @media(max-width:950px){.app-shell{padding:0 24px}.dashboard-layout{grid-template-columns:140px minmax(0,1fr)}.workspace{padding-left:25px}.side-rail{padding-right:12px}.device-details{gap:15px}.content-grid{grid-template-columns:1fr}}
 @media(max-width:640px){.app-shell{padding:0 20px}.site-header{height:68px}.dashboard-layout{display:block;min-height:0}.side-rail{display:none}.workspace{padding:28px 0 36px}.page-top{margin-bottom:20px}.page-top h1{font-size:26px}.device-panel{padding:18px;display:block}.device-identity{gap:12px}.computer-symbol{width:51px;height:51px}.computer-symbol svg{width:25px;height:25px}.device-details{border-top:1px solid var(--line);margin-top:19px;padding-top:16px;justify-content:space-between}.content-grid{margin-top:28px;gap:28px}.action-row{padding:15px;min-height:75px}.performance-body{padding:14px 19px}.auth-layout{min-height:calc(100dvh - 150px)}.auth-card{padding:27px}.site-footer{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+
+/* Theme control: discreto, com area de toque confortavel no celular. */
+.header-tools{display:flex;align-items:center;gap:18px}
+.theme-toggle{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:39px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:9px;color:var(--text);font-size:12px;font-weight:580;transition:background .15s,border-color .15s}
+.theme-toggle:hover{background:var(--soft)}
+.theme-icon{width:17px;height:17px;flex-shrink:0}
+.theme-sun{display:none}
+:root[data-theme="dark"] .theme-moon{display:none}
+:root[data-theme="dark"] .theme-sun{display:block}
+
+/* Paleta escura pensada para legibilidade em OLED e monitores. */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#151a17;
+  --surface:#1e2621;
+  --text:#e8ede7;
+  --muted:#a5b1a7;
+  --line:#323d35;
+  --accent:#a8d7b9;
+  --soft:#283a2f
+}
+:root[data-theme="dark"] .brand-mark{border-color:#9aada0;color:#e4eee4}
+:root[data-theme="dark"] .brand-mark span{color:#8cc6a1}
+:root[data-theme="dark"] .header-context{color:#a4b1a6}
+:root[data-theme="dark"] .network-dot,
+:root[data-theme="dark"] .connection-dot{background:#7bcca0}
+:root[data-theme="dark"] .rail-label,
+:root[data-theme="dark"] .eyebrow{color:#9cac9c}
+:root[data-theme="dark"] .rail-item{color:#b5e7c7}
+:root[data-theme="dark"] .rail-help{color:#9eaa9f}
+:root[data-theme="dark"] .rail-help-icon{border-color:#68776a}
+:root[data-theme="dark"] .logout-button{background:var(--surface);border-color:var(--line);color:#cfdbd0}
+:root[data-theme="dark"] .logout-button:hover{background:var(--soft)}
+:root[data-theme="dark"] .computer-symbol{background:#293b30;border-color:#3a5141;color:#b6d4bd}
+:root[data-theme="dark"] .connection-state{color:#9bd9b2}
+:root[data-theme="dark"] .connection-state.offline{color:#efb295}
+:root[data-theme="dark"] .connection-state.offline .connection-dot{background:#d99073}
+:root[data-theme="dark"] .device-details span{color:#9ba69c}
+:root[data-theme="dark"] .section-heading p{color:#a6afa6}
+:root[data-theme="dark"] .action-row:hover{background:#263129}
+:root[data-theme="dark"] .action-symbol{border-color:#3a473c;color:#bbc8bd;background:#253028}
+:root[data-theme="dark"] .action-name small{color:#a2ada4}
+:root[data-theme="dark"] .action-arrow{color:#a3afa5}
+:root[data-theme="dark"] .performance-heading span{color:#9eab9f}
+:root[data-theme="dark"] .metric{border-bottom-color:#303b33}
+:root[data-theme="dark"] .meter{background:#38463a}
+:root[data-theme="dark"] .meter-fill{background:#8cc3a0}
+:root[data-theme="dark"] .metric-note{color:#a2ada4}
+:root[data-theme="dark"] .bottom-note,
+:root[data-theme="dark"] .site-footer{color:#98a59a}
+:root[data-theme="dark"] .feedback{color:#edb294}
+:root[data-theme="dark"] .feedback.success{color:#a4dbb3}
+:root[data-theme="dark"] .auth-description,
+:root[data-theme="dark"] .auth-footnote{color:#aab5a9}
+:root[data-theme="dark"] .auth-card input{background:#18201b;border-color:#455348;color:var(--text)}
+:root[data-theme="dark"] .auth-card input::placeholder{color:#899a8c}
+:root[data-theme="dark"] .primary-button{background:#a8d7b9;color:#142419}
+:root[data-theme="dark"] .primary-button:hover{background:#bde8cb}
+:root[data-theme="dark"] .auth-footnote code{background:#334137;color:#d9e5da}
+:root[data-theme="dark"] .confirm-dialog{background:var(--surface);border-color:#455348;color:var(--text);box-shadow:0 24px 65px #0008}
+:root[data-theme="dark"] .confirm-dialog::backdrop{background:rgba(0,0,0,.67)}
+:root[data-theme="dark"] .dialog-inner p{color:#abb7ad}
+:root[data-theme="dark"] .cancel-button{background:#29352c;border-color:#445346;color:#d8e5db}
+:root[data-theme="dark"] .confirm-button{background:#a8d7b9;border-color:#a8d7b9;color:#15251a}
+:root[data-theme="dark"] .confirm-button.danger{background:#d47e75;border-color:#d47e75;color:#1d1010}
+:root[data-theme="dark"] button:focus-visible,
+:root[data-theme="dark"] input:focus-visible{outline-color:#b1dbbf}
+
+@media(max-width:640px){
+  .header-tools{gap:11px}
+  .theme-toggle{min-height:42px;padding:0 11px}
+}
+@media(max-width:385px){
+  .header-tools{gap:9px}
+  .header-context{font-size:11px}
+  #theme-toggle-label{display:none}
+  .theme-toggle{min-width:42px;padding:0}
+}
