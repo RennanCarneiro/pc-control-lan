@@ -10,6 +10,7 @@ import ctypes
 import hashlib
 import ipaddress
 import logging
+from logging.handlers import RotatingFileHandler
 import os
 import platform
 import secrets
@@ -31,6 +32,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from windows_controls import AudioUnavailable, change_volume, get_volume_state, suspend_windows
+from media_controls import MEDIA_KEYS, MediaUnavailable, media_command
+from monitoring import advanced_snapshot
 from app_launcher import (
     APPROVED_APPS,
     ApplicationUnavailable,
@@ -53,6 +56,21 @@ MAX_FAILED_LOGINS = 8
 REMEMBER_SECONDS = 30 * 24 * 60 * 60
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or (BASE_DIR / ".local")) / "PCControlLAN"
 SESSION_DB = DATA_DIR / "remembered_sessions.sqlite3"
+
+
+def configure_audit_logging() -> None:
+    """Logs locais rotativos: somente nomes de comandos, nunca senhas ou tokens."""
+    if LOGGER.handlers:
+        return
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(
+        DATA_DIR / "audit.log", maxBytes=512 * 1024, backupCount=2,
+        encoding="utf-8",
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    LOGGER.addHandler(handler)
+    LOGGER.setLevel(logging.INFO)
+    LOGGER.propagate = False
 
 
 def session_digest(token: str) -> str:
@@ -144,6 +162,7 @@ def load_or_create_password() -> str:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    configure_audit_logging()
     app.state.password = load_or_create_password()
     with session_store() as conn:
         conn.execute("DELETE FROM trusted_sessions WHERE expires_at <= ?", (int(time.time()),))
@@ -154,7 +173,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="PC Control LAN",
-    version="0.1.0",
+    version="1.0.0-rc1",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -186,6 +205,16 @@ async def restrict_to_local_hosts(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self'; "
+        "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
+        "manifest-src 'self'; object-src 'none'; base-uri 'none'; "
+        "form-action 'self'; frame-ancestors 'none'"
+    )
     return response
 
 
@@ -311,6 +340,26 @@ def status(_: str = Depends(require_login)):
     }
 
 
+@app.get("/api/advanced-status")
+def advanced_status(_: str = Depends(require_login)):
+    """Métricas e processos em modo leitura, sem PIDs/caminhos/argumentos."""
+    return advanced_snapshot()
+
+
+@app.post("/api/media/{action}", dependencies=[Depends(require_panel_header)])
+def take_media_action(action: str, request: Request, _: str = Depends(require_login)):
+    if request.url.scheme != "https":
+        raise HTTPException(status_code=403, detail="Controle de mídia exige HTTPS local.")
+    if action not in MEDIA_KEYS:
+        raise HTTPException(status_code=404, detail="Comando de mídia não permitido.")
+    try:
+        media_command(action)
+    except MediaUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    LOGGER.info("Comando de mídia: %s", action)
+    return {"message": "Comando de mídia enviado. O aplicativo ativo pode ou não responder."}
+
+
 @app.get("/api/apps")
 def available_apps(_: str = Depends(require_login)):
     """Somente IDs e nomes permitidos. Nunca entrega caminhos de arquivos."""
@@ -331,6 +380,7 @@ def launch_app(app_id: str, request: Request, _: str = Depends(require_login)):
     except ApplicationUnavailable as exc:
         LOGGER.warning("Abertura de aplicativo falhou para ID %s: %s", app_id, exc)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    LOGGER.info("Solicitação de abertura: %s", app_id)
     return {"message": f"Solicitação para abrir {name} enviada ao ECHO."}
 
 
@@ -348,6 +398,7 @@ def close_app(app_id: str, request: Request, _: str = Depends(require_login)):
     except ApplicationUnavailable as exc:
         LOGGER.warning("Fechamento de aplicativo falhou para ID %s: %s", app_id, exc)
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    LOGGER.info("Solicitação de fechamento: %s (%d janelas)", app_id, count)
     return {
         "message": (
             f"Fechamento solicitado para {name} ({count} janela(s)). "
@@ -412,16 +463,19 @@ def take_action(action: str, _: str = Depends(require_login)):
         raise HTTPException(status_code=501, detail="Este MVP executa ações apenas no Windows.")
 
     if action == "lock":
+        LOGGER.info("Ação local solicitada: lock")
         if not ctypes.windll.user32.LockWorkStation():
             raise HTTPException(status_code=500, detail="Não foi possível bloquear a sessão.")
         return {"message": "Sessão bloqueada."}
 
     if action == "suspend":
+        LOGGER.info("Ação local solicitada: suspend")
         timer = threading.Timer(1.5, issue_windows_suspend)
         timer.daemon = True
         timer.start()
         return {"message": "Suspensão solicitada. O ECHO poderá ser acordado via Wake-on-LAN."}
 
+    LOGGER.info("Ação local solicitada: %s", action)
     timer = threading.Timer(1.5, issue_windows_shutdown, args=(action,))
     timer.daemon = True
     timer.start()
