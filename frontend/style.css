@@ -587,3 +587,18 @@ button:focus-visible, input:focus-visible {
   .app-monogram { width: 41px; height: 41px; }
   .app-launch { min-height: 42px; }
 }
+
+/* Ações de abrir/fechar: sem botões perigosos destacados por padrão. */
+.app-actions { display: flex; align-items: center; flex-shrink: 0; gap: 7px; }
+.app-actions .app-launch { min-width: 54px; padding: 8px 10px; }
+.app-actions .app-close { color: var(--muted); }
+.app-actions .app-close:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+@media (max-width: 380px) {
+  .app-card { gap: 9px; padding: 11px; }
+  .app-monogram { width: 36px; height: 36px; font-size: 11px; }
+  .app-actions { gap: 5px; }
+  .app-actions .app-launch { min-width: 48px; padding: 8px 7px; font-size: 10px; }
+}
