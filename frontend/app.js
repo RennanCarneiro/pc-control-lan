@@ -844,6 +844,11 @@ async function refreshAdvancedStatus() {
       : 'GPU via nvidia-smi (opcional)';
     $('#advanced-temp').textContent =
       data.cpu_temperature_c == null ? 'Indisponível' : data.cpu_temperature_c + ' °C';
+    const cpuSource = $('#advanced-temp-source');
+    cpuSource.textContent = data.cpu_temperature_c != null
+      ? (data.cpu_temperature_source || 'Sensor do sistema') +
+        (data.cpu_temperature_sensor ? ' · ' + data.cpu_temperature_sensor : '')
+      : 'Para ativar: Libre Hardware Monitor no ECHO';
     const network = data.network || {};
     $('#advanced-down').textContent = network.download_kbps == null
       ? 'Aferindo...' : Number(network.download_kbps).toFixed(1);
