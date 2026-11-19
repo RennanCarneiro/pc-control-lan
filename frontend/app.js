@@ -39,6 +39,9 @@ const loginFeedback = $('#login-feedback');
 const actionFeedback = $('#action-feedback');
 const dialog = $('#action-dialog');
 const isSecurePanel = window.location.protocol === 'https:';
+const volumeButtons = [...document.querySelectorAll('[data-volume]')];
+let volumeRequestPending = false;
+let volumeAvailable = false;
 $('#remember-option').hidden = !isSecurePanel;
 $('#security-options').hidden = !isSecurePanel;
 let pollHandle = null;
@@ -70,8 +73,12 @@ function showDashboard() {
   loginPanel.hidden = true;
   dashboard.hidden = false;
   refreshStatus();
+  refreshVolume();
   if (pollHandle !== null) clearInterval(pollHandle);
-  pollHandle = setInterval(refreshStatus, 5000);
+  pollHandle = setInterval(() => {
+    refreshStatus();
+    refreshVolume();
+  }, 5000);
 }
 
 function setMetric(name, value) {
@@ -163,7 +170,74 @@ $('#revoke-trusted').addEventListener('click', async () => {
   }
 });
 
+function setVolumeButtons(enabled) {
+  volumeButtons.forEach(button => { button.disabled = !enabled; });
+}
+
+function renderVolume({level, muted}) {
+  const value = Number(level);
+  if (!Number.isFinite(value)) throw new Error('Resposta de volume inválida.');
+  const percent = Math.max(0, Math.min(100, Math.round(value)));
+  $('#volume-value').textContent = percent + '%';
+  $('#volume-state').textContent = muted ? 'Silenciado' : 'Volume do sistema';
+  $('#volume-fill').style.width = percent + '%';
+  $('#volume-mute').setAttribute('aria-pressed', String(Boolean(muted)));
+  $('#volume-mute').setAttribute('aria-label', muted ? 'Ativar som' : 'Silenciar áudio');
+  $('#volume-mute-label').textContent = muted ? 'Ativar som' : 'Silenciar';
+}
+
+async function refreshVolume() {
+  if (volumeRequestPending || dashboard.hidden) return;
+  try {
+    const state = await api('/api/volume');
+    if (dashboard.hidden || volumeRequestPending) return;
+    renderVolume(state);
+    volumeAvailable = true;
+    setVolumeButtons(true);
+    $('#volume-feedback').textContent = '';
+  } catch (error) {
+    if (dashboard.hidden || volumeRequestPending) return;
+    volumeAvailable = false;
+    setVolumeButtons(false);
+    $('#volume-state').textContent = 'Indisponível';
+    $('#volume-value').textContent = '—';
+    $('#volume-fill').style.width = '0%';
+    $('#volume-feedback').textContent = error.status === 503
+      ? error.message
+      : 'Não foi possível consultar o volume do ECHO.';
+  }
+}
+
+volumeButtons.forEach(button => {
+  button.addEventListener('click', async () => {
+    if (!volumeAvailable || volumeRequestPending) return;
+    volumeRequestPending = true;
+    setVolumeButtons(false);
+    $('#volume-feedback').textContent = '';
+    try {
+      const next = await api('/api/volume/' + button.dataset.volume, {method: 'POST'});
+      if (dashboard.hidden) return;
+      renderVolume(next);
+    } catch (error) {
+      if (dashboard.hidden) return;
+      $('#volume-feedback').textContent = error.message;
+      if (error.status === 401) {
+        showLogin();
+        loginFeedback.textContent = 'Sessão encerrada. Entre novamente.';
+      }
+    } finally {
+      volumeRequestPending = false;
+      if (!dashboard.hidden) setVolumeButtons(volumeAvailable);
+    }
+  });
+});
+
 const actions = {
+  suspend: {
+    title: 'Suspender computador?',
+    message: 'O ECHO entrará em repouso e o painel ficará temporariamente indisponível. Você poderá acordá-lo pelo Wake-on-LAN.',
+    button: 'Suspender agora'
+  },
   lock: {
     title: 'Bloquear computador?',
     message: 'A tela será bloqueada. Seus programas continuarão abertos.',
