@@ -61,7 +61,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("LOCALAPPDATA", "Microsoft/WindowsApps/Spotify.exe"),
         ),
         aumid="SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
-        category="Mídia",
+        closeable=False, category="Mídia",
     ),
     "chrome": AppSpec(
         "Google Chrome",
@@ -430,7 +430,9 @@ def app_available(app_id: str, aumids: set[str] | None = None) -> bool:
     if resolve_app(app_id) is not None:
         return True
     if spec.steam_game_id:
-        return resolve_app("steam") is not None
+        installed = _installed_aumids() if aumids is None else aumids
+        return (resolve_app("steam") is not None and
+                f"steam://rungameid/{spec.steam_game_id}" in installed)
     if spec.aumid:
         installed = _installed_aumids() if aumids is None else aumids
         return spec.aumid in installed
@@ -606,10 +608,13 @@ def launch_approved_app(app_id: str) -> str:
 
     spec = APPROVED_APPS[app_id]
     path = resolve_app(app_id)
-    aumids = _installed_aumids() if spec.aumid and path is None else set()
+    aumids = _installed_aumids() if (spec.aumid or spec.steam_game_id) and path is None else set()
+    steam_allowed = bool(
+        spec.steam_game_id and resolve_app("steam") is not None and
+        f"steam://rungameid/{spec.steam_game_id}" in aumids
+    )
     if not (path is not None or
-            (spec.aumid and spec.aumid in aumids) or
-            (spec.steam_game_id and resolve_app("steam") is not None)):
+            (spec.aumid and spec.aumid in aumids) or steam_allowed):
         raise ApplicationUnavailable("Aplicativo não encontrado neste Windows.")
 
     with _LAUNCH_LOCK:
