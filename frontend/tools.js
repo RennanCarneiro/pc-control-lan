@@ -483,6 +483,14 @@
     if(typeof runRoutine==='function')runRoutine('leisure');
   });
 
+  // Consultas espaçadas apenas enquanto a aba correspondente está visível.
+  // Não cria monitoramento do iPhone em segundo plano nem notificações push.
+  setInterval(() => {
+    if (dashboard.hidden) return;
+    if (currentSection === 'tools') refreshAlerts();
+    else if (currentSection === 'gaming') refreshGaming();
+  }, 30000);
+
   window.PCControlExtra={
     onTab(section){
       if(section!=='tools')clearScreenshot();
