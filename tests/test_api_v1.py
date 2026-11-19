@@ -85,6 +85,102 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertIn('src="/static/theme-init.js?v=1"', index)
         self.assertIn('src="/static/offline.js?v=1"', offline)
 
+    def test_storage_and_history_require_authentication(self):
+        outsider = TestClient(main.app, base_url="https://192.168.101.6:8765")
+        try:
+            self.assertEqual(outsider.get("/api/storage").status_code, 401)
+            self.assertEqual(outsider.get("/api/history").status_code, 401)
+        finally:
+            outsider.close()
+
+    def test_storage_and_history_return_only_summaries(self):
+        drives = [{"drive":"C:","total_gb":100,"free_gb":30,
+                   "used_gb":70,"used_percent":70,"warning":False}]
+        points = [{"timestamp":123456,"cpu":20.0,"ram":40.0,
+                   "gpu":None,"cpu_temp":53.0}]
+        with patch("main.storage_snapshot",return_value=drives):
+            self.assertEqual(self.client.get("/api/storage").json()["drives"],drives)
+        with patch.object(main.HISTORY,"history",return_value=points) as history:
+            data=self.client.get("/api/history?hours=6").json()
+        self.assertEqual(data["points"],points)
+        history.assert_called_once_with(6)
+        self.assertEqual(self.client.get("/api/history?hours=50").status_code,422)
+
+    def test_clipboard_requires_csrf_https_and_valid_text(self):
+        with patch("main.write_clipboard_text") as write:
+            self.assertEqual(self.client.post(
+                "/api/tools/clipboard",json={"text":"teste"}
+            ).status_code,403)
+            response=self.client.post(
+                "/api/tools/clipboard",json={"text":"texto de teste"},
+                headers={"X-PC-Panel":"1"}
+            )
+            self.assertEqual(response.status_code,200)
+            write.assert_called_once_with("texto de teste")
+        http=TestClient(main.app,base_url="http://192.168.101.6:8765")
+        try:
+            http.cookies.set(main.COOKIE_NAME,self.token)
+            self.assertEqual(http.post(
+                "/api/tools/clipboard",json={"text":"abc"},
+                headers={"X-PC-Panel":"1"}
+            ).status_code,403)
+        finally:
+            http.close()
+
+    def test_monitor_off_requires_auth_and_csrf(self):
+        with patch("main.monitor_off") as off:
+            self.assertEqual(self.client.post("/api/tools/monitor-off").status_code,403)
+            response=self.client.post(
+                "/api/tools/monitor-off",headers={"X-PC-Panel":"1"}
+            )
+            self.assertEqual(response.status_code,200)
+            off.assert_called_once()
+
+    def test_screenshot_disabled_by_default_and_never_cached(self):
+        with patch("main.capture_desktop_jpeg",
+                   side_effect=main.DeviceUnavailable("Captura desativada")):
+            response=self.client.post(
+                "/api/tools/screenshot",headers={"X-PC-Panel":"1"}
+            )
+        self.assertEqual(response.status_code,503)
+        with patch("main.capture_desktop_jpeg",return_value=b"JPEG bytes"):
+            response=self.client.post(
+                "/api/tools/screenshot",headers={"X-PC-Panel":"1"}
+            )
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.headers["content-type"],"image/jpeg")
+        self.assertEqual(response.headers["cache-control"],"no-store")
+        self.assertEqual(response.content,b"JPEG bytes")
+        self.assertIn("blob:",response.headers["content-security-policy"])
+
+    def test_schedule_rejects_unapproved_apps(self):
+        with patch.object(main.SCHEDULER,"create") as create:
+            response=self.client.post(
+                "/api/schedule",
+                json={"when":"2026-11-19T18:00","action":"routine",
+                      "apps":["powershell"]},
+                headers={"X-PC-Panel":"1"}
+            )
+        self.assertEqual(response.status_code,422)
+        create.assert_not_called()
+
+    def test_schedule_cancel_uses_only_server_allowlist(self):
+        with patch.object(main.SCHEDULER,"create",
+                          return_value={"active":True,"action":"suspend"}) as create:
+            response=self.client.post(
+                "/api/schedule",
+                json={"when":"2026-11-19T18:00","action":"suspend","apps":[]},
+                headers={"X-PC-Panel":"1"}
+            )
+        self.assertEqual(response.status_code,200)
+        create.assert_called_once_with("2026-11-19T18:00","suspend",[])
+        with patch.object(main.SCHEDULER,"cancel",return_value=True) as cancel:
+            response=self.client.delete(
+                "/api/schedule",headers={"X-PC-Panel":"1"}
+            )
+        self.assertEqual(response.status_code,200)
+        cancel.assert_called_once()
+
     def test_security_headers_and_no_api_caching(self):
         response = self.client.get("/api/status")
         self.assertEqual(response.status_code, 200)
