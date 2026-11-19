@@ -11,7 +11,7 @@ function applyTheme(theme) {
   themeToggle.setAttribute('aria-label', dark ? 'Ativar modo claro' : 'Ativar modo escuro');
   themeToggle.title = dark ? 'Ativar modo claro' : 'Ativar modo escuro';
   $('#theme-toggle-label').textContent = dark ? 'Claro' : 'Escuro';
-  if (themeColor) themeColor.content = dark ? '#151a17' : '#f8f8f6';
+  if (themeColor) themeColor.content = dark ? '#111315' : '#f8f8f6';
 }
 
 applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
