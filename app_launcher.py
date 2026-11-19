@@ -7,11 +7,16 @@ ser configurados pelo DONO DO PC em .env, nunca pela API remota.
 
 from __future__ import annotations
 
+import ctypes
+import ntpath
 import os
 import subprocess
 import sys
 import threading
 import time
+from ctypes import wintypes
+
+import psutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -66,6 +71,37 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles", "Microsoft/Edge/Application/msedge.exe"),
         ),
     ),
+    "discord": AppSpec(
+        "Discord",
+        "Discord.exe",
+        (
+            ("LOCALAPPDATA", "Discord/app-*/Discord.exe"),
+        ),
+    ),
+    "steam": AppSpec(
+        "Steam",
+        "steam.exe",
+        (
+            ("ProgramFiles(x86)", "Steam/steam.exe"),
+            ("ProgramFiles", "Steam/steam.exe"),
+        ),
+    ),
+    "firefox": AppSpec(
+        "Mozilla Firefox",
+        "firefox.exe",
+        (
+            ("ProgramFiles", "Mozilla Firefox/firefox.exe"),
+            ("ProgramFiles(x86)", "Mozilla Firefox/firefox.exe"),
+        ),
+    ),
+    "vlc": AppSpec(
+        "VLC Media Player",
+        "vlc.exe",
+        (
+            ("ProgramFiles", "VideoLAN/VLC/vlc.exe"),
+            ("ProgramFiles(x86)", "VideoLAN/VLC/vlc.exe"),
+        ),
+    ),
     "notepad": AppSpec(
         "Bloco de Notas",
         "notepad.exe",
@@ -79,6 +115,8 @@ APPROVED_APPS: dict[str, AppSpec] = {
 _LAUNCH_LOCK = threading.Lock()
 _LAST_LAUNCH: dict[str, float] = {}
 _LAUNCH_INTERVAL_SECONDS = 4.0
+_LAST_CLOSE: dict[str, float] = {}
+_CLOSE_INTERVAL_SECONDS = 4.0
 
 
 def _registered_path(executable: str):
@@ -115,7 +153,8 @@ def resolve_app(app_id: str) -> Path | None:
     override = os.environ.get(f"PC_CONTROL_APP_{app_id.upper()}", "").strip().strip('"')
     if override:
         path = Path(os.path.expandvars(override)).expanduser()
-        return path if path.is_absolute() and path.is_file() and path.suffix.lower() == ".exe" else None
+        return path if (path.is_absolute() and path.is_file()
+                        and path.name.casefold() == spec.executable.casefold()) else None
 
     for path in _registered_path(spec.executable):
         if path.is_file():
@@ -124,17 +163,152 @@ def resolve_app(app_id: str) -> Path | None:
     for root_name, relative_path in spec.locations:
         root = os.environ.get(root_name)
         if root:
-            candidate = Path(root) / relative_path
-            if candidate.is_file():
-                return candidate
+            base = Path(root)
+            candidates = (base.glob(relative_path) if "*" in relative_path
+                          else (base / relative_path,))
+            for candidate in candidates:
+                if candidate.is_file() and candidate.name.casefold() == spec.executable.casefold():
+                    return candidate
     return None
 
 
+def _win32_visible_windows() -> dict[int, list[int]]:
+    """Retorna HWNDs de janelas principais visíveis, sem modificá-las."""
+    if sys.platform != "win32":
+        return {}
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows.argtypes = (callback_type, wintypes.LPARAM)
+    user32.EnumWindows.restype = wintypes.BOOL
+    user32.IsWindowVisible.argtypes = (wintypes.HWND,)
+    user32.IsWindowVisible.restype = wintypes.BOOL
+    user32.GetWindowTextLengthW.argtypes = (wintypes.HWND,)
+    user32.GetWindowTextLengthW.restype = ctypes.c_int
+    user32.GetWindowThreadProcessId.argtypes = (
+        wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
+    )
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetWindow.argtypes = (wintypes.HWND, ctypes.c_uint)
+    user32.GetWindow.restype = wintypes.HWND
+
+    results: dict[int, list[int]] = {}
+
+    @callback_type
+    def collect(hwnd, _):
+        # Sem janelas ocultas, sem janelas filhas/owned ou janelas sem título.
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):
+            return True
+        if user32.GetWindowTextLengthW(hwnd) <= 0:
+            return True
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value:
+            results.setdefault(pid.value, []).append(int(hwnd))
+        return True
+
+    if not user32.EnumWindows(collect, 0):
+        raise ApplicationUnavailable("Não foi possível consultar as janelas do Windows.")
+    return results
+
+
+def _normalized_executable(path: str | Path) -> str:
+    return ntpath.normcase(ntpath.normpath(str(path)))
+
+
+def _approved_windows() -> dict[str, list[tuple[int, int]]]:
+    """Mapeia janelas pela identidade do executável aprovado, nunca apenas nome."""
+    windows_by_pid = _win32_visible_windows()
+    found: dict[str, list[tuple[int, int]]] = {app_id: [] for app_id in APPROVED_APPS}
+    if not windows_by_pid:
+        return found
+
+    expected: dict[str, tuple[str, str]] = {}
+    for app_id, spec in APPROVED_APPS.items():
+        path = resolve_app(app_id)
+        if path is not None:
+            expected[app_id] = (_normalized_executable(path), spec.executable.casefold())
+
+    for process in psutil.process_iter(attrs=["pid", "exe", "name"]):
+        try:
+            info = process.info
+            pid = info["pid"]
+            if pid not in windows_by_pid or not info["exe"] or not info["name"]:
+                continue
+            executable = _normalized_executable(info["exe"])
+            basename = info["name"].casefold()
+            for app_id, (known_path, known_basename) in expected.items():
+                if executable == known_path and basename == known_basename:
+                    found[app_id].extend((pid, hwnd) for hwnd in windows_by_pid[pid])
+        except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess):
+            continue
+    return found
+
+
 def list_approved_apps() -> list[dict]:
+    windows = _approved_windows()
     return [
-        {"id": app_id, "name": spec.label, "available": resolve_app(app_id) is not None}
+        {
+            "id": app_id,
+            "name": spec.label,
+            "available": resolve_app(app_id) is not None,
+            "running": bool(windows.get(app_id)),
+        }
         for app_id, spec in APPROVED_APPS.items()
     ]
+
+
+def close_approved_app(app_id: str) -> tuple[str, int]:
+    """Envia WM_CLOSE às janelas principais, sem encerrar processos à força."""
+    if app_id not in APPROVED_APPS:
+        raise KeyError(app_id)
+    if sys.platform != "win32":
+        raise ApplicationUnavailable("Fechamento disponível somente no Windows.")
+
+    with _LAUNCH_LOCK:
+        now = time.monotonic()
+        if now - _LAST_CLOSE.get(app_id, float("-inf")) < _CLOSE_INTERVAL_SECONDS:
+            raise LaunchRateLimited("Comando enviado recentemente. Aguarde alguns segundos.")
+
+        windows = _approved_windows().get(app_id, [])
+        if not windows:
+            raise ApplicationUnavailable("Nenhuma janela aberta deste aplicativo foi encontrada.")
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.PostMessageW.argtypes = (
+            wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM
+        )
+        user32.PostMessageW.restype = wintypes.BOOL
+        user32.GetWindowThreadProcessId.argtypes = (
+            wintypes.HWND, ctypes.POINTER(wintypes.DWORD)
+        )
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+        sent = 0
+        for pid, hwnd in windows:
+            # Revalida PID e executável antes de enviar a mensagem.
+            try:
+                process = psutil.Process(pid)
+                valid = (
+                    process.name().casefold() == APPROVED_APPS[app_id].executable.casefold()
+                    and _normalized_executable(process.exe())
+                    == _normalized_executable(resolve_app(app_id) or "")
+                )
+            except (psutil.AccessDenied, psutil.NoSuchProcess, psutil.ZombieProcess):
+                continue
+            if not valid:
+                continue
+            current_pid = wintypes.DWORD(0)
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(current_pid))
+            if current_pid.value != pid:
+                continue
+            if user32.PostMessageW(hwnd, 0x0010, 0, 0):  # WM_CLOSE
+                sent += 1
+
+        if sent == 0:
+            raise ApplicationUnavailable("Não foi possível solicitar o fechamento das janelas.")
+        _LAST_CLOSE[app_id] = now
+        return APPROVED_APPS[app_id].label, sent
 
 
 def launch_approved_app(app_id: str) -> str:
