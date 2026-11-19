@@ -1,5 +1,7 @@
 # PC Control LAN
 
+**Versão no código: 1.0.0-rc1** (candidata à v1.0; validar no ECHO antes da versão estável).
+
 Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari), no mesmo Wi-Fi/rede doméstica.
 
 ## Funcionalidades atuais
@@ -15,8 +17,55 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - Inicialização automática após login no Windows (script de instalação incluído).
 - PWA para iPhone com icone proprio, modo standalone e tela offline segura.
 - Navegação em duas abas: **Painel** para controles e desempenho; **Aplicativos** para o catálogo pesquisável.
+- Até seis aplicativos favoritos por iPhone, com acesso rápido no Painel.
+- Controle multimídia com teclas Windows de play/pause, anterior e próxima.
+- Duas rotinas editáveis (Modo estudo e Modo lazer), com até quatro programas permitidos cada.
+- Monitoramento avançado recolhível: GPU NVIDIA (se detectada), rede, temperaturas disponíveis e processos por CPU/RAM.
+- Cabeçalhos de segurança, CSP sem script inline, auditoria local rotativa e testes automatizados em Windows.
 
 **Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado diretamente pela PWA (Wake-on-LAN usa app próprio no iPhone), controle da tela e acesso fora da LAN.
+
+## Novidades da candidata à v1.0
+
+### Favoritos
+
+Na aba **Aplicativos**, toque na estrela de um programa disponível para adicioná-lo aos favoritos. O Painel exibe até **seis atalhos**; cada abertura continua exigindo confirmação. As preferências são armazenadas apenas no `localStorage` do navegador/PWA do iPhone, não na API nem no banco de sessões. Safari e PWA instalada podem usar armazenamentos separados.
+
+### Controle multimídia
+
+Na aba **Painel**, use **Anterior**, **Play/Pause** e **Próxima**. O servidor só aceita essas três teclas multimídia predefinidas e exige HTTPS, sessão e cabeçalho de proteção. A resposta confirma o envio da tecla, **não** confirma o estado real da reprodução; Spotify, navegador ou player podem ignorar teclas globais dependendo da sessão e da configuração.
+
+### Rotinas personalizáveis
+
+**Modo estudo** inicia por padrão VS Code, DBeaver e Brave; **Modo lazer** inicia Steam e Spotify. Use **Personalizar os modos** para escolher até **quatro aplicativos** por modo e salvar a preferência neste iPhone. Uma confirmação antecede cada rotina; a PWA faz requisições de abertura **sequenciais** aos endpoints de aplicativos já autorizados, sem executar scripts ou comandos de texto. Programas não disponíveis não são abertos, e erros individuais são mostrados em vez de interromper a segurança do catálogo. Não é um agendador autônomo: a rotina só ocorre após o toque do usuário.
+
+### Monitoramento avançado
+
+Expanda **Monitoramento avançado** no Painel para consultar:
+
+- Rede: download e upload estimados em KB/s desde a última coleta (primeira amostra apenas estabelece referência). Os contadores são de todas as interfaces da máquina, inclusive virtuais.
+- Processos: cinco maiores consumidores de CPU e de RAM por nome e uso, sem PID, caminhos, usuário ou argumentos. CPU por processo pode iniciar em 0% até a segunda amostra.
+- GPU: uso, memória e temperatura da primeira GPU reportada pelo `nvidia-smi`, quando o utilitário da NVIDIA estiver disponível.
+- Temperatura da CPU: somente se o sistema fornecer esse sensor via `psutil`. **Indisponível** é uma resposta válida no Windows; não inventamos temperaturas.
+
+A consulta só ocorre com a seção aberta, com atualização espaçada para poupar recursos.
+
+### Revisão de segurança e testes
+
+- Continuam obrigatórios login e cabeçalho de painel em comandos, com HTTPS adicional para abertura de programas e multimídia.
+- A política CSP permite scripts apenas da própria origem. O script de inicialização do tema foi movido para `frontend/theme-init.js`, evitando `unsafe-inline`.
+- Acrescentados `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`.
+- Auditoria rotativa em `%LOCALAPPDATA%\PCControlLAN\audit.log` (nomes das ações, sem senhas, tokens ou conteúdo de arquivos).
+- Testes unitários para mídia, telemetria e regressões de API. A automação GitHub Actions usa um runner Windows com Python 3.12 e verifica também a sintaxe JavaScript.
+
+**Instalação das ferramentas de teste** (não são exigidas para usar a PWA):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Como esta versão altera módulos do servidor, reinicie `main.py` após `git pull origin main`. Abra novamente a PWA no iPhone para carregar os arquivos versionados. **A v1.0 estável só deve ser marcada depois de testes reais no ECHO**, sobretudo para confirmar os teclas multimídia e a GPU.
 
 ## Navegação em abas
 
