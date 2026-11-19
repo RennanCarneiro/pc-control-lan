@@ -46,9 +46,47 @@ Expanda **Monitoramento avançado** no Painel para consultar:
 - Rede: download e upload estimados em KB/s desde a última coleta (primeira amostra apenas estabelece referência). Os contadores são de todas as interfaces da máquina, inclusive virtuais.
 - Processos: cinco maiores consumidores de CPU e de RAM por nome e uso, sem PID, caminhos, usuário ou argumentos. CPU por processo pode iniciar em 0% até a segunda amostra.
 - GPU: uso, memória e temperatura da primeira GPU reportada pelo `nvidia-smi`, quando o utilitário da NVIDIA estiver disponível.
-- Temperatura da CPU: somente se o sistema fornecer esse sensor via `psutil`. **Indisponível** é uma resposta válida no Windows; não inventamos temperaturas.
+- Temperatura da CPU: prefere o sensor real do **Libre Hardware Monitor** (via HTTP local `127.0.0.1:8085/data.json`), identificando o processador por `SensorId`/`HardwareId` e priorizando **CPU Package** ou **Tctl/Tdie**. Sem essa leitura, usa `psutil` como alternativa e mostra **Indisponível** caso não haja sensor. Não inventamos temperaturas.
 
 A consulta só ocorre com a seção aberta, com atualização espaçada para poupar recursos.
+
+### Configurar a temperatura real da CPU no ECHO (Libre Hardware Monitor)
+
+1. Baixe uma versão atual pelo repositório oficial: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases. Extraia o ZIP em uma pasta local do ECHO. Não baixe binários de sites de terceiros.
+2. Abra `LibreHardwareMonitor.exe` (pode ser necessário executar como administrador para ter acesso aos sensores do processador). Confira na interface do programa se o sensor **CPU Package**, **Core (Tctl/Tdie)** ou outro sensor de temperatura da CPU exibe um valor real.
+3. No programa, ative **Options > Remote Web Server > Run**. Use a porta **8085**; se houver a opção de interface/IP, selecione **127.0.0.1 / loopback**. O endereço deve ser usado somente no ECHO, nunca no iPhone.
+4. Teste no navegador **do próprio ECHO** o endereço `http://127.0.0.1:8085/data.json`: deve aparecer um objeto JSON com `Children`, `SensorId` e valores de temperatura. Se a página não abrir, confira se o servidor HTTP do LHM está ligado e a porta correta.
+
+**Segurança importante:** algumas versões do LHM não permitem selecionar 127.0.0.1 na interface e podem escutar em todas as placas de rede (`0.0.0.0` ou `+`). **Não permita entrada da porta 8085 no Windows Firewall nem redirecione essa porta no roteador.** Verifique o endereço usado pelo servidor no PowerShell:
+
+```powershell
+Get-NetTCPConnection -LocalPort 8085 -State Listen |
+  Select-Object LocalAddress, LocalPort, State
+```
+
+Se aparecer `0.0.0.0`, `::` ou o IP LAN, o servidor também poderá aceitar conexões externas. Para bloquear o acesso remoto à porta 8085, execute esta regra **no PowerShell como administrador** (uma vez):
+
+```powershell
+New-NetFirewallRule -DisplayName "PC Control - bloquear LHM na rede" -Direction Inbound -Action Block -Protocol TCP -LocalPort 8085 -Profile Any
+```
+
+A regra bloqueia entradas externas e não muda o código do PC Control LAN. Se você alterar a porta do Libre Hardware Monitor, atualize também essa regra.
+
+5. Atualize o PC Control LAN e teste a leitura diretamente pelo Python:
+
+```powershell
+cd D:\pc-control-lan
+git pull origin main
+.\.venv\Scripts\python.exe lhm_sensors.py
+```
+
+Deve aparecer o nome do sensor e uma temperatura em graus Celsius, por exemplo `CPU Package: 51.2 °C (Libre Hardware Monitor)`. Valores de exemplo não representam a temperatura real do ECHO.
+
+6. Reinicie o servidor do PC Control LAN e reabra a PWA. Em **Painel > Monitoramento avançado**, a temperatura exibirá também a origem e o sensor detectado.
+
+**Funcionamento:** a API do PC Control LAN faz exclusivamente um `GET /data.json` para `127.0.0.1`, com tempo limite de 1,8 s e limite de 1 MiB na resposta. Ela não aceita URLs, IPs ou identificadores livres fornecidos pelo iPhone, não acessa dispositivos da rede e não repassa o inventário completo de sensores ao celular. O LHM **precisa permanecer executando** na sessão do Windows para que a temperatura seja atualizada. Caso a porta local do LHM seja diferente de 8085, defina `PC_CONTROL_LHM_PORT=PORTA` no `.env` local e reinicie o servidor.
+
+**Compatibilidade:** a interface WMI do LHM foi descontinuada na série 0.9.5; por isso esta integração usa a API HTTP do LHM. Se o aplicativo não reconhecer os sensores da sua CPU, a PWA indicará **Indisponível**, sem alterar as funcionalidades existentes. Não recomendamos usar o servidor web do LHM diretamente a partir do iPhone.
 
 ### Revisão de segurança e testes
 
