@@ -105,12 +105,25 @@ class ApplicationLauncherTests(unittest.TestCase):
             return steam_exe if app_id == "steam" else None
 
         with patch("app_launcher.resolve_app", side_effect=resolve):
-            with patch("app_launcher.subprocess.Popen") as spawn:
-                name = app_launcher.launch_approved_app("game_witcher3")
+            with patch("app_launcher._installed_aumids",
+                       return_value={"steam://rungameid/292030"}):
+                with patch("app_launcher.subprocess.Popen") as spawn:
+                    name = app_launcher.launch_approved_app("game_witcher3")
         self.assertEqual(name, "The Witcher 3")
         args, kwargs = spawn.call_args
         self.assertEqual(args[0], [str(steam_exe), "-applaunch", "292030"])
         self.assertFalse(kwargs["shell"])
+
+    def test_unregistered_steam_game_is_not_launched(self):
+        steam_exe = Path("C:/Program Files (x86)/Steam/steam.exe")
+        def resolve(app_id):
+            return steam_exe if app_id == "steam" else None
+        with patch("app_launcher.resolve_app", side_effect=resolve):
+            with patch("app_launcher._installed_aumids", return_value=set()):
+                with patch("app_launcher.subprocess.Popen") as spawn:
+                    with self.assertRaises(app_launcher.ApplicationUnavailable):
+                        app_launcher.launch_approved_app("game_witcher3")
+                    spawn.assert_not_called()
 
     def test_store_app_cannot_be_force_closed(self):
         with self.assertRaises(app_launcher.ApplicationUnavailable):
