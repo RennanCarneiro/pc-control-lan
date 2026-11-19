@@ -38,6 +38,9 @@ const dashboard = $('#dashboard');
 const loginFeedback = $('#login-feedback');
 const actionFeedback = $('#action-feedback');
 const dialog = $('#action-dialog');
+const isSecurePanel = window.location.protocol === 'https:';
+$('#remember-option').hidden = !isSecurePanel;
+$('#security-options').hidden = !isSecurePanel;
 let pollHandle = null;
 
 async function api(path, options = {}) {
@@ -118,7 +121,10 @@ $('#login-form').addEventListener('submit', async (event) => {
     await api('/api/login', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({password: $('#password').value})
+      body: JSON.stringify({
+        password: $('#password').value,
+        remember_device: isSecurePanel && $('#remember-device').checked
+      })
     });
     $('#password').value = '';
     showDashboard();
@@ -134,6 +140,27 @@ $('#logout').addEventListener('click', async () => {
   catch (_) { /* encerra a sessão da interface mesmo se a rede falhar */ }
   showLogin();
   loginFeedback.textContent = '';
+});
+
+$('#revoke-trusted').addEventListener('click', async () => {
+  const confirmed = window.confirm(
+    'Desconectar todos os dispositivos confiáveis? Você precisará fazer login novamente.'
+  );
+  if (!confirmed) return;
+
+  const button = $('#revoke-trusted');
+  button.disabled = true;
+  try {
+    await api('/api/trusted-devices/revoke-all', {method: 'POST'});
+    showLogin();
+    loginFeedback.textContent = 'Dispositivos desconectados. Faça login novamente.';
+    $('#security-options').open = false;
+  } catch (error) {
+    actionFeedback.classList.remove('success');
+    actionFeedback.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 });
 
 const actions = {
