@@ -524,6 +524,350 @@ async function refreshApps() {
 
 appsRefresh.addEventListener('click', refreshApps);
 
+// Favoritos e rotinas são preferências locais do iPhone, não comandos remotos.
+const FAVORITES_KEY = 'pc-control-favorites-v1';
+const ROUTINES_KEY = 'pc-control-routines-v1';
+const ROUTINE_DEFAULTS = Object.freeze({
+  study: ['vscode', 'dbeaver', 'brave'],
+  leisure: ['steam', 'spotify']
+});
+const ROUTINE_NAMES = Object.freeze({study: 'Modo estudo', leisure: 'Modo lazer'});
+
+function readLocalPreference(key, fallback) {
+  try {
+    const stored = localStorage.getItem(key);
+    return stored ? JSON.parse(stored) : fallback;
+  } catch (_) {
+    return fallback;
+  }
+}
+
+function writeLocalPreference(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+const rawFavorites = readLocalPreference(FAVORITES_KEY, []);
+const favoriteAppIds = new Set(
+  (Array.isArray(rawFavorites) ? rawFavorites : [])
+    .filter(id => typeof id === 'string' && /^[a-z0-9_]+$/.test(id))
+    .slice(0, 6)
+);
+
+const rawRoutines = readLocalPreference(ROUTINES_KEY, ROUTINE_DEFAULTS);
+function normaliseRoutine(name) {
+  const saved = rawRoutines && Array.isArray(rawRoutines[name])
+    ? rawRoutines[name] : ROUTINE_DEFAULTS[name];
+  return [...new Set(saved.filter(id =>
+    typeof id === 'string' && /^[a-z0-9_]+$/.test(id)))].slice(0, 4);
+}
+let routineChoices = {
+  study: normaliseRoutine('study'),
+  leisure: normaliseRoutine('leisure')
+};
+
+function renderFavoriteApps() {
+  const container = $('#favorites-grid');
+  if (!appsCatalog.length) {
+    container.textContent = 'Verificando aplicativos disponíveis...';
+    return;
+  }
+  const apps = [...favoriteAppIds].map(id =>
+    appsCatalog.find(app => app.id === id && app.available)).filter(Boolean);
+
+  if (!apps.length) {
+    const empty = document.createElement('p');
+    empty.className = 'favorites-empty';
+    empty.textContent = favoriteAppIds.size
+      ? 'Seus favoritos não foram detectados neste Windows.'
+      : 'Nenhum favorito ainda. Abra Aplicativos e toque na estrela de um programa.';
+    container.replaceChildren(empty);
+    return;
+  }
+
+  const nodes = apps.map(app => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'favorite-shortcut';
+    button.disabled = !isSecurePanel;
+    button.setAttribute('aria-label', 'Abrir ' + app.name + ' no ECHO');
+
+    const symbol = document.createElement('span');
+    symbol.className = 'app-monogram';
+    symbol.textContent = APP_SYMBOLS[app.id] || 'APP';
+    symbol.setAttribute('aria-hidden', 'true');
+    const label = document.createElement('strong');
+    label.textContent = app.name;
+    button.append(symbol, label);
+    button.addEventListener('click', async () => {
+      if (!await confirmAction({
+        title: 'Abrir ' + app.name + '?',
+        message: 'O ECHO vai iniciar este programa.',
+        button: 'Abrir aplicativo'
+      })) return;
+      button.disabled = true;
+      try {
+        const result = await api('/api/apps/' +
+          encodeURIComponent(app.id) + '/launch', {method: 'POST'});
+        $('#favorites-feedback').textContent = result.message;
+        $('#favorites-feedback').classList.add('success');
+        await refreshApps();
+      } catch (error) {
+        $('#favorites-feedback').textContent = error.message;
+        $('#favorites-feedback').classList.remove('success');
+        if (error.status === 401) showLogin();
+      } finally {
+        button.disabled = !isSecurePanel;
+      }
+    });
+    return button;
+  });
+  container.replaceChildren(...nodes);
+}
+
+function toggleFavorite(id) {
+  const app = appsCatalog.find(app => app.id === id);
+  if (!app) return;
+  if (favoriteAppIds.has(id)) {
+    favoriteAppIds.delete(id);
+  } else {
+    if (!app.available) return;
+    if (favoriteAppIds.size >= 6) {
+      appsFeedback.textContent = 'Limite de seis favoritos. Remova um antes de adicionar outro.';
+      return;
+    }
+    favoriteAppIds.add(id);
+  }
+  const saved = writeLocalPreference(FAVORITES_KEY, [...favoriteAppIds]);
+  appsFeedback.textContent = saved ? 'Favoritos atualizados neste iPhone.'
+    : 'Alteração temporária: não foi possível salvar no iPhone.';
+  renderFavoriteApps();
+  renderAppsCatalog();
+}
+
+$('#favorites-manage').addEventListener('click', () => {
+  setDashboardSection('apps', {refresh: !appsCatalog.length});
+  window.scrollTo({top: 0, behavior: 'smooth'});
+});
+
+function renderRoutineDescriptions() {
+  for (const mode of ['study', 'leisure']) {
+    const apps = routineChoices[mode]
+      .map(id => appsCatalog.find(app => app.id === id))
+      .filter(Boolean);
+    $('#routine-' + mode + '-description').textContent = apps.length
+      ? apps.map(app => app.name).join(', ')
+      : (appsCatalog.length ? 'Sem aplicativos configurados' : 'Carregando...');
+    const button = document.querySelector('[data-routine="' + mode + '"]');
+    button.disabled = !isSecurePanel || !apps.length;
+  }
+}
+
+function renderRoutineSettings() {
+  const holder = $('#routine-settings-fields');
+  const groups = [];
+  for (const mode of ['study', 'leisure']) {
+    const fieldset = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = ROUTINE_NAMES[mode] + ' (até quatro apps)';
+    fieldset.append(legend);
+    for (let index = 0; index < 4; index++) {
+      const label = document.createElement('label');
+      label.textContent = 'Aplicativo ' + (index + 1);
+      const select = document.createElement('select');
+      select.dataset.routineSelect = mode;
+      select.dataset.slot = String(index);
+
+      const blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = 'Nenhum';
+      select.append(blank);
+
+      for (const app of appsCatalog.filter(a => a.available)) {
+        const option = document.createElement('option');
+        option.value = app.id;
+        option.textContent = app.name;
+        select.append(option);
+      }
+      const wanted = routineChoices[mode][index] || '';
+      if (wanted && ![...select.options].some(opt => opt.value === wanted)) {
+        const missing = document.createElement('option');
+        missing.value = wanted;
+        missing.textContent = wanted + ' (não detectado)';
+        select.append(missing);
+      }
+      select.value = wanted;
+      label.append(select);
+      fieldset.append(label);
+    }
+    groups.push(fieldset);
+  }
+  holder.replaceChildren(...groups);
+}
+
+$('#routine-settings').addEventListener('toggle', () => {
+  if ($('#routine-settings').open) renderRoutineSettings();
+});
+
+$('#routine-save').addEventListener('click', () => {
+  const choices = {study: [], leisure: []};
+  for (const select of document.querySelectorAll('[data-routine-select]')) {
+    const mode = select.dataset.routineSelect;
+    const id = select.value;
+    if (!id || !appsCatalog.some(app => app.id === id) || choices[mode].includes(id)) {
+      continue;
+    }
+    choices[mode].push(id);
+  }
+  routineChoices = choices;
+  const saved = writeLocalPreference(ROUTINES_KEY, routineChoices);
+  renderRoutineDescriptions();
+  $('#routines-feedback').textContent = saved
+    ? 'Rotinas salvas neste iPhone.' : 'Alterações temporárias; armazenamento indisponível.';
+  $('#routine-settings').open = false;
+});
+
+let routineRunning = false;
+async function runRoutine(mode) {
+  if (!isSecurePanel || routineRunning) return;
+  const names = (routineChoices[mode] || []).map(id =>
+    appsCatalog.find(app => app.id === id && app.available)).filter(Boolean);
+  if (!names.length) {
+    $('#routines-feedback').textContent = 'Nenhum programa disponível nesta rotina.';
+    return;
+  }
+  if (!await confirmAction({
+    title: 'Executar ' + ROUTINE_NAMES[mode] + '?',
+    message: 'O ECHO vai abrir: ' + names.map(app => app.name).join(', ') +
+      '. Não serão executados scripts nem comandos livres.',
+    button: 'Iniciar rotina'
+  })) return;
+
+  routineRunning = true;
+  document.querySelectorAll('[data-routine]').forEach(button => button.disabled = true);
+  const feedback = $('#routines-feedback');
+  feedback.classList.remove('success');
+  const started = [];
+  const errors = [];
+  for (const app of names) {
+    if (dashboard.hidden) break;
+    feedback.textContent = 'Abrindo ' + app.name + '...';
+    try {
+      await api('/api/apps/' + encodeURIComponent(app.id) + '/launch',
+        {method: 'POST'});
+      started.push(app.name);
+    } catch (error) {
+      if (error.status === 401) {
+        showLogin();
+        errors.push('Sessão encerrada');
+        break;
+      }
+      errors.push(app.name + ': ' + error.message);
+    }
+  }
+  if (!dashboard.hidden) {
+    await refreshApps();
+    feedback.textContent = 'Abertos: ' + (started.join(', ') || 'nenhum') +
+      (errors.length ? '. Não abertos: ' + errors.join('; ') : '.');
+    feedback.classList.toggle('success', started.length > 0 && !errors.length);
+  }
+  routineRunning = false;
+  if (!dashboard.hidden) renderRoutineDescriptions();
+}
+document.querySelectorAll('[data-routine]').forEach(button => {
+  button.addEventListener('click', () => runRoutine(button.dataset.routine));
+});
+
+// Os controles de mídia só enviam teclas padrão do Windows, nunca texto.
+const mediaButtons = [...document.querySelectorAll('[data-media]')];
+mediaButtons.forEach(button => {
+  button.disabled = !isSecurePanel;
+  button.addEventListener('click', async () => {
+    mediaButtons.forEach(item => item.disabled = true);
+    $('#media-feedback').textContent = 'Enviando comando de mídia...';
+    try {
+      const result = await api('/api/media/' +
+        encodeURIComponent(button.dataset.media), {method: 'POST'});
+      $('#media-feedback').textContent = result.message;
+    } catch (error) {
+      $('#media-feedback').textContent = error.message;
+      if (error.status === 401) showLogin();
+    } finally {
+      mediaButtons.forEach(item => item.disabled = !isSecurePanel);
+    }
+  });
+});
+
+// Dados avançados são consultados somente quando o painel é expandido.
+let advancedBusy = false;
+let advancedLastSync = 0;
+
+function renderTopProcesses(id, rows, metric) {
+  const target = $('#' + id);
+  if (!Array.isArray(rows) || !rows.length) {
+    target.textContent = 'Nenhum processo disponível.';
+    return;
+  }
+  target.replaceChildren(...rows.map(item => {
+    const line = document.createElement('div');
+    line.className = 'advanced-process';
+    const label = document.createElement('span');
+    label.textContent = item.name;
+    const value = document.createElement('strong');
+    value.textContent = metric === 'cpu'
+      ? Number(item.cpu_percent).toFixed(1) + '%'
+      : Number(item.memory_mb).toFixed(0) + ' MB';
+    line.append(label, value);
+    return line;
+  }));
+}
+
+async function refreshAdvancedStatus() {
+  if (advancedBusy || dashboard.hidden || currentSection !== 'home' ||
+      !$('#advanced-monitoring').open) return;
+  advancedBusy = true;
+  $('#advanced-refresh').disabled = true;
+  $('#advanced-feedback').textContent = 'Consultando...';
+  try {
+    const data = await api('/api/advanced-status');
+    if (dashboard.hidden) return;
+    const gpu = data.gpu;
+    $('#advanced-gpu-name').textContent = gpu ? gpu.name : 'Não detectada';
+    $('#advanced-gpu-detail').textContent = gpu
+      ? (gpu.utilization_percent == null ? 'Uso indisponível'
+        : gpu.utilization_percent + '% de uso') +
+        (gpu.temperature_c == null ? '' : ' · ' + gpu.temperature_c + ' °C')
+      : 'GPU via nvidia-smi (opcional)';
+    $('#advanced-temp').textContent =
+      data.cpu_temperature_c == null ? 'Indisponível' : data.cpu_temperature_c + ' °C';
+    const network = data.network || {};
+    $('#advanced-down').textContent = network.download_kbps == null
+      ? 'Aferindo...' : Number(network.download_kbps).toFixed(1);
+    $('#advanced-up').textContent = network.upload_kbps == null
+      ? 'Aferindo...' : Number(network.upload_kbps).toFixed(1);
+    const processes = data.processes || {};
+    renderTopProcesses('advanced-top-cpu', processes.top_cpu, 'cpu');
+    renderTopProcesses('advanced-top-memory', processes.top_memory, 'memory');
+    advancedLastSync = Date.now();
+    $('#advanced-feedback').textContent = 'Atualizado agora';
+  } catch (error) {
+    $('#advanced-feedback').textContent = error.message;
+    if (error.status === 401) showLogin();
+  } finally {
+    advancedBusy = false;
+    $('#advanced-refresh').disabled = false;
+  }
+}
+
+$('#advanced-monitoring').addEventListener('toggle', () => {
+  if ($('#advanced-monitoring').open) refreshAdvancedStatus();
+});
+$('#advanced-refresh').addEventListener('click', refreshAdvancedStatus);
+
 document.querySelectorAll('[data-action]').forEach((button) => {
   button.addEventListener('click', async () => {
     const action = button.dataset.action;
