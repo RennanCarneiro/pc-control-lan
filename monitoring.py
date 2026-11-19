@@ -14,6 +14,8 @@ from pathlib import Path
 
 import psutil
 
+from lhm_sensors import read_cpu_temperature
+
 _NETWORK_LOCK = threading.Lock()
 _NETWORK_LAST: tuple[float, int, int] | None = None
 
@@ -111,9 +113,23 @@ def _system_temperature() -> float | None:
 
 
 def advanced_snapshot() -> dict:
+    # A leitura local do Libre Hardware Monitor tem preferência sobre psutil:
+    # no Windows, psutil geralmente não consegue acessar os sensores da CPU.
+    libre = read_cpu_temperature()
+    fallback = _system_temperature() if libre is None else None
+    temperature = libre["temperature_c"] if libre else fallback
+    source = (
+        libre["source"] if libre
+        else "Sistema" if fallback is not None
+        else None
+    )
+    sensor = libre["sensor"] if libre else None
+
     return {
         "network": _network_rates(),
         "processes": _top_processes(),
         "gpu": _gpu_snapshot(),
-        "cpu_temperature_c": _system_temperature(),
+        "cpu_temperature_c": temperature,
+        "cpu_temperature_source": source,
+        "cpu_temperature_sensor": sensor,
     }
