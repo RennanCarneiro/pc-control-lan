@@ -26,8 +26,8 @@
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=2">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=2">
   <title>PC Control — Meu computador</title>
-  <link rel="stylesheet" href="/static/style.css?v=7">
-  <script defer src="/static/app.js?v=7"></script>
+  <link rel="stylesheet" href="/static/style.css?v=8">
+  <script defer src="/static/app.js?v=8"></script>
 </head>
 
 <body>
@@ -146,6 +146,15 @@
               <span class="action-body"><strong>Bloquear tela</strong><small>Mantenha sua sessão protegida.</small></span>
               <svg class="action-chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
             </button>
+            <button class="action-tile" data-action="suspend" type="button">
+              <span class="action-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.3 15.8A8.8 8.8 0 0 1 8.2 3.7a8.8 8.8 0 1 0 12.1 12.1Z"/>
+                </svg>
+              </span>
+              <span class="action-body"><strong>Suspender</strong><small>Coloque o ECHO em repouso.</small></span>
+              <svg class="action-chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
             <button class="action-tile" data-action="restart" type="button">
               <span class="action-icon">
                 <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -166,6 +175,48 @@
             </button>
           </div>
           <p class="feedback action-feedback" id="action-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="volume-section" aria-labelledby="volume-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="volume-title">Áudio do sistema</h2>
+              <p>Ajuste o volume do ECHO sem sair do iPhone.</p>
+            </div>
+          </div>
+          <div class="volume-panel">
+            <div class="volume-overview">
+              <span class="volume-symbol" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Z"/><path d="M15 9a5 5 0 0 1 0 6M18 6a9 9 0 0 1 0 12"/>
+                </svg>
+              </span>
+              <div class="volume-reading">
+                <div class="volume-reading-top">
+                  <strong id="volume-value">—</strong>
+                  <span id="volume-state">Carregando...</span>
+                </div>
+                <div class="volume-track" aria-hidden="true"><span id="volume-fill"></span></div>
+              </div>
+            </div>
+            <div class="volume-buttons" aria-label="Controles de volume">
+              <button type="button" data-volume="down" aria-label="Diminuir volume em 5%" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14"/></svg>
+                <span>5%</span>
+              </button>
+              <button type="button" data-volume="toggle-mute" id="volume-mute" aria-pressed="false" aria-label="Silenciar áudio" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M11 5 6.5 9H3v6h3.5l4.5 4V5Z"/><path d="m16 9 5 6m0-6-5 6"/>
+                </svg>
+                <span id="volume-mute-label">Silenciar</span>
+              </button>
+              <button type="button" data-volume="up" aria-label="Aumentar volume em 5%" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg>
+                <span>5%</span>
+              </button>
+            </div>
+          </div>
+          <p class="feedback volume-feedback" id="volume-feedback" role="status" aria-live="polite"></p>
         </section>
 
         <section class="performance-section" aria-labelledby="performance-title">
