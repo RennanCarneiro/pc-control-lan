@@ -74,6 +74,7 @@ function showDashboard() {
   dashboard.hidden = false;
   refreshStatus();
   refreshVolume();
+  refreshApps();
   if (pollHandle !== null) clearInterval(pollHandle);
   pollHandle = setInterval(() => {
     refreshStatus();
@@ -256,7 +257,7 @@ const actions = {
 };
 
 function confirmAction(action) {
-  const config = actions[action];
+  const config = typeof action === 'string' ? actions[action] : action;
   if (!config) return Promise.resolve(false);
   // Fallback para navegadores sem suporte a dialog.
   if (typeof dialog.showModal !== 'function') {
@@ -285,6 +286,107 @@ function confirmAction(action) {
     dialog.showModal();
   });
 }
+
+const APP_SYMBOLS = Object.freeze({
+  vscode: 'VS',
+  spotify: 'SP',
+  chrome: 'CH',
+  edge: 'ED',
+  notepad: 'TXT'
+});
+
+const appsList = $('#apps-list');
+const appsFeedback = $('#apps-feedback');
+const appsRefresh = $('#apps-refresh');
+
+function createAppCard(app) {
+  const card = document.createElement('div');
+  card.className = 'app-card';
+
+  const symbol = document.createElement('span');
+  symbol.className = 'app-monogram';
+  symbol.setAttribute('aria-hidden', 'true');
+  symbol.textContent = APP_SYMBOLS[app.id] || 'APP';
+
+  const description = document.createElement('div');
+  description.className = 'app-description';
+  const name = document.createElement('strong');
+  name.textContent = app.name;
+  const status = document.createElement('small');
+  status.textContent = app.available ? 'Disponível no ECHO' : 'Não encontrado';
+  description.append(name, status);
+
+  const button = document.createElement('button');
+  button.className = 'app-launch';
+  button.type = 'button';
+  button.textContent = app.available ? 'Abrir' : 'Indisponível';
+  button.disabled = !app.available;
+  button.setAttribute('aria-label', 'Abrir ' + app.name + ' no ECHO');
+
+  button.addEventListener('click', async () => {
+    if (!await confirmAction({
+      title: 'Abrir ' + app.name + '?',
+      message: 'Este aplicativo será iniciado na área de trabalho do ECHO.',
+      button: 'Abrir aplicativo'
+    })) return;
+
+    button.disabled = true;
+    appsFeedback.textContent = 'Enviando comando ao ECHO...';
+    appsFeedback.classList.remove('success');
+    try {
+      const result = await api('/api/apps/' + encodeURIComponent(app.id) + '/launch', {
+        method: 'POST'
+      });
+      appsFeedback.textContent = result.message;
+      appsFeedback.classList.add('success');
+    } catch (error) {
+      appsFeedback.textContent = error.message;
+      if (error.status === 401) {
+        showLogin();
+        loginFeedback.textContent = 'Sessão encerrada. Entre novamente.';
+      }
+      if (error.status === 503) refreshApps();
+    } finally {
+      button.disabled = false;
+      if (!app.available) button.disabled = true;
+    }
+  });
+
+  card.append(symbol, description, button);
+  return card;
+}
+
+async function refreshApps() {
+  if (dashboard.hidden) return;
+  appsRefresh.disabled = true;
+  appsFeedback.textContent = '';
+  const loading = document.createElement('p');
+  loading.className = 'apps-loading';
+  loading.textContent = 'Verificando aplicativos instalados...';
+  appsList.replaceChildren(loading);
+  try {
+    const data = await api('/api/apps');
+    if (dashboard.hidden) return;
+    const apps = Array.isArray(data.apps) ? data.apps : [];
+    if (!apps.length) {
+      loading.textContent = 'Nenhum aplicativo autorizado está disponível.';
+      return;
+    }
+    appsList.replaceChildren(...apps.map(createAppCard));
+  } catch (error) {
+    if (dashboard.hidden) return;
+    loading.textContent = 'Não foi possível carregar os aplicativos.';
+    appsFeedback.textContent = error.message;
+    if (error.status === 401) {
+      showLogin();
+      loginFeedback.textContent = 'Sessão encerrada. Entre novamente.';
+    }
+  } finally {
+    appsRefresh.disabled = false;
+  }
+}
+
+appsRefresh.addEventListener('click', refreshApps);
 
 document.querySelectorAll('[data-action]').forEach((button) => {
   button.addEventListener('click', async () => {
