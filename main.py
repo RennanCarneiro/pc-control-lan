@@ -30,6 +30,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from windows_controls import AudioUnavailable, change_volume, get_volume_state, suspend_windows
+
 BASE_DIR = Path(__file__).resolve().parent
 ENV_FILE = BASE_DIR / ".env"
 PORT = 8765
@@ -301,6 +303,35 @@ def status(_: str = Depends(require_login)):
     }
 
 
+@app.get("/api/volume")
+def volume_status(_: str = Depends(require_login)):
+    """Lê apenas o dispositivo de saída padrão; nunca modifica aplicações."""
+    try:
+        return get_volume_state()
+    except AudioUnavailable as exc:
+        LOGGER.warning("Áudio indisponível: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@app.post("/api/volume/{action}", dependencies=[Depends(require_panel_header)])
+def volume_action(action: str, _: str = Depends(require_login)):
+    if action not in {"up", "down", "toggle-mute"}:
+        raise HTTPException(status_code=404, detail="Ação de áudio não permitida.")
+    try:
+        return change_volume(action)
+    except AudioUnavailable as exc:
+        LOGGER.warning("Áudio indisponível: %s", exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def issue_windows_suspend() -> None:
+    """Espera a API responder antes de suspender o computador."""
+    try:
+        suspend_windows()
+    except Exception:
+        LOGGER.exception("O Windows não conseguiu entrar em suspensão")
+
+
 def issue_windows_shutdown(action: str) -> None:
     """Executa após responder à API, sem /f nem timeout positivo."""
     command = ["shutdown", "/r" if action == "restart" else "/s", "/t", "0"]
@@ -321,7 +352,7 @@ def issue_windows_shutdown(action: str) -> None:
 
 @app.post("/api/actions/{action}", dependencies=[Depends(require_panel_header)])
 def take_action(action: str, _: str = Depends(require_login)):
-    if action not in {"lock", "restart", "shutdown"}:
+    if action not in {"lock", "restart", "shutdown", "suspend"}:
         raise HTTPException(status_code=404, detail="Ação não permitida.")
     if sys.platform != "win32":
         raise HTTPException(status_code=501, detail="Este MVP executa ações apenas no Windows.")
@@ -330,6 +361,12 @@ def take_action(action: str, _: str = Depends(require_login)):
         if not ctypes.windll.user32.LockWorkStation():
             raise HTTPException(status_code=500, detail="Não foi possível bloquear a sessão.")
         return {"message": "Sessão bloqueada."}
+
+    if action == "suspend":
+        timer = threading.Timer(1.5, issue_windows_suspend)
+        timer.daemon = True
+        timer.start()
+        return {"message": "Suspensão solicitada. O ECHO poderá ser acordado via Wake-on-LAN."}
 
     timer = threading.Timer(1.5, issue_windows_shutdown, args=(action,))
     timer.daemon = True
