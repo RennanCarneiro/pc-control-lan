@@ -208,7 +208,27 @@ def require_login(
 
 @app.get("/", include_in_schema=False)
 def homepage():
-    return FileResponse(BASE_DIR / "frontend" / "index.html")
+    # A página principal nunca deve ser cacheada por um proxy ou service worker.
+    return FileResponse(BASE_DIR / "frontend" / "index.html", headers={"Cache-Control": "no-store"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def app_manifest():
+    return FileResponse(
+        BASE_DIR / "frontend" / "manifest.webmanifest",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    # O arquivo precisa estar na raiz para controlar o escopo "/" da PWA.
+    return FileResponse(
+        BASE_DIR / "frontend" / "sw.js",
+        media_type="text/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
 
 
 @app.post("/api/login", dependencies=[Depends(require_panel_header)])
