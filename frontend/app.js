@@ -313,14 +313,16 @@ function createAppCard(app) {
   const name = document.createElement('strong');
   name.textContent = app.name;
   const status = document.createElement('small');
-  status.textContent = app.available ? 'Disponível no ECHO' : 'Não encontrado';
+  status.textContent = !isSecurePanel ? 'Requer HTTPS' :
+    (app.available ? 'Disponível no ECHO' : 'Não encontrado');
   description.append(name, status);
 
   const button = document.createElement('button');
   button.className = 'app-launch';
   button.type = 'button';
-  button.textContent = app.available ? 'Abrir' : 'Indisponível';
-  button.disabled = !app.available;
+  button.textContent = !isSecurePanel ? 'HTTPS necessário' :
+    (app.available ? 'Abrir' : 'Indisponível');
+  button.disabled = !app.available || !isSecurePanel;
   button.setAttribute('aria-label', 'Abrir ' + app.name + ' no ECHO');
 
   button.addEventListener('click', async () => {
@@ -345,10 +347,12 @@ function createAppCard(app) {
         showLogin();
         loginFeedback.textContent = 'Sessão encerrada. Entre novamente.';
       }
-      if (error.status === 503) refreshApps();
+      if (error.status === 503) {
+        refreshApps();
+        appsFeedback.textContent = error.message;
+      }
     } finally {
-      button.disabled = false;
-      if (!app.available) button.disabled = true;
+      button.disabled = !app.available || !isSecurePanel;
     }
   });
 
