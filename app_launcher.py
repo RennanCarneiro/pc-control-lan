@@ -307,6 +307,9 @@ _LAST_LAUNCH: dict[str, float] = {}
 _LAUNCH_INTERVAL_SECONDS = 4.0
 _LAST_CLOSE: dict[str, float] = {}
 _CLOSE_INTERVAL_SECONDS = 4.0
+_START_APPS_LOCK = threading.Lock()
+_START_APPS_CACHE: set[str] = set()
+_START_APPS_CACHE_UNTIL = 0.0
 
 
 def _registered_path(executable: str):
@@ -334,9 +337,7 @@ def _registered_path(executable: str):
 def resolve_app(app_id: str) -> Path | None:
     """Retorna um executável existente de um ID aprovado, nunca vindo da API."""
     spec = APPROVED_APPS.get(app_id)
-    if spec is None:
-        return None
-    if sys.platform != "win32":
+    if spec is None or not spec.executable or sys.platform != "win32":
         return None
 
     # Ex.: PC_CONTROL_APP_SPOTIFY=C:\Program Files\Spotify\Spotify.exe
@@ -359,7 +360,87 @@ def resolve_app(app_id: str) -> Path | None:
             for candidate in candidates:
                 if candidate.is_file() and candidate.name.casefold() == spec.executable.casefold():
                     return candidate
+    for absolute in spec.extra_paths:
+        candidate = Path(absolute)
+        if candidate.is_absolute() and candidate.is_file() and candidate.name.casefold() == spec.executable.casefold():
+            return candidate
     return None
+
+
+def _installed_aumids() -> set[str]:
+    """Consulta IDs registrados no Menu Iniciar. Cache breve, só leitura.
+
+    Os IDs são usados apenas para comparação com constantes aprovadas no código.
+    Nenhum texto de origem remota é incorporado ao comando PowerShell.
+    """
+    global _START_APPS_CACHE, _START_APPS_CACHE_UNTIL
+    if sys.platform != "win32":
+        return set()
+    now = time.monotonic()
+    with _START_APPS_LOCK:
+        if now < _START_APPS_CACHE_UNTIL:
+            return _START_APPS_CACHE.copy()
+
+        system_root = os.environ.get("SystemRoot", r"C:\Windows")
+        powershell = Path(system_root) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+        if not powershell.is_file():
+            _START_APPS_CACHE = set()
+            _START_APPS_CACHE_UNTIL = now + 20
+            return set()
+        try:
+            process = subprocess.run(
+                [
+                    str(powershell), "-NoProfile", "-NonInteractive",
+                    "-Command",
+                    "Get-StartApps | Select-Object -ExpandProperty AppID | ConvertTo-Json -Compress",
+                ],
+                capture_output=True, text=True, timeout=12, shell=False,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                check=False,
+            )
+            if process.returncode != 0:
+                raise OSError("Falha ao consultar os aplicativos do Windows.")
+            result = json.loads(process.stdout.strip() or "[]")
+            if isinstance(result, str):
+                result = [result]
+            if not isinstance(result, list):
+                raise ValueError("Resposta inválida de Get-StartApps.")
+            _START_APPS_CACHE = {entry for entry in result if isinstance(entry, str)}
+        except (OSError, ValueError, subprocess.TimeoutExpired):
+            _START_APPS_CACHE = set()
+        _START_APPS_CACHE_UNTIL = now + 30
+        return _START_APPS_CACHE.copy()
+
+
+def app_available(app_id: str, aumids: set[str] | None = None) -> bool:
+    """Win32, AUMID do Menu Iniciar, ou jogo predefinido iniciado via Steam."""
+    spec = APPROVED_APPS.get(app_id)
+    if spec is None or sys.platform != "win32":
+        return False
+    if resolve_app(app_id) is not None:
+        return True
+    if spec.steam_game_id:
+        return resolve_app("steam") is not None
+    if spec.aumid:
+        installed = _installed_aumids() if aumids is None else aumids
+        return spec.aumid in installed
+    return False
+
+
+def _shell_launch_aumid(aumid: str) -> None:
+    """Ativação Shell de um AppUserModelID fixado na allowlist."""
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    shell32.ShellExecuteW.argtypes = (
+        wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR,
+        wintypes.LPCWSTR, wintypes.LPCWSTR, ctypes.c_int,
+    )
+    shell32.ShellExecuteW.restype = ctypes.c_void_p
+    result = shell32.ShellExecuteW(
+        None, "open", "shell:AppsFolder\\" + aumid, None, None, 1
+    )
+    # ShellExecute retorna valores > 32 em caso de sucesso.
+    if not result or result <= 32:
+        raise ApplicationUnavailable("O Windows não conseguiu ativar este aplicativo.")
 
 
 def _win32_visible_windows() -> dict[int, list[int]]:
@@ -437,12 +518,17 @@ def _approved_windows() -> dict[str, list[tuple[int, int]]]:
 
 def list_approved_apps() -> list[dict]:
     windows = _approved_windows()
+    aumids = _installed_aumids()
     return [
         {
             "id": app_id,
             "name": spec.label,
-            "available": resolve_app(app_id) is not None,
+            "available": app_available(app_id, aumids),
             "running": bool(windows.get(app_id)),
+            "can_close": bool(spec.closeable and resolve_app(app_id) is not None),
+            "category": spec.category,
+            "kind": ("Steam" if spec.steam_game_id else
+                     "Microsoft Store" if spec.aumid and not spec.executable else "Windows"),
         }
         for app_id, spec in APPROVED_APPS.items()
     ]
@@ -452,6 +538,8 @@ def close_approved_app(app_id: str) -> tuple[str, int]:
     """Envia WM_CLOSE às janelas principais, sem encerrar processos à força."""
     if app_id not in APPROVED_APPS:
         raise KeyError(app_id)
+    if not APPROVED_APPS[app_id].closeable:
+        raise ApplicationUnavailable("Este aplicativo só pode ser aberto pelo painel.")
     if sys.platform != "win32":
         raise ApplicationUnavailable("Fechamento disponível somente no Windows.")
 
@@ -502,31 +590,46 @@ def close_approved_app(app_id: str) -> tuple[str, int]:
 
 
 def launch_approved_app(app_id: str) -> str:
-    """Inicia um .exe aprovado sem shell, parâmetros ou caminho remoto."""
+    """Abre somente programas explicitamente autorizados, sem entrada livre."""
     if app_id not in APPROVED_APPS:
         raise KeyError(app_id)
 
+    spec = APPROVED_APPS[app_id]
     path = resolve_app(app_id)
-    if path is None:
+    aumids = _installed_aumids() if spec.aumid and path is None else set()
+    if not (path is not None or
+            (spec.aumid and spec.aumid in aumids) or
+            (spec.steam_game_id and resolve_app("steam") is not None)):
         raise ApplicationUnavailable("Aplicativo não encontrado neste Windows.")
 
-    # Serializa aberturas para evitar múltiplas janelas por toques repetidos.
     with _LAUNCH_LOCK:
         now = time.monotonic()
         if now - _LAST_LAUNCH.get(app_id, float("-inf")) < _LAUNCH_INTERVAL_SECONDS:
             raise LaunchRateLimited("Comando enviado recentemente. Aguarde alguns segundos.")
+
         try:
-            subprocess.Popen(
-                [str(path)],
-                cwd=str(path.parent),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                shell=False,
-                close_fds=True,
-            )
+            if path is not None:
+                # Sem shell, parâmetros ou caminho vindo do iPhone.
+                subprocess.Popen(
+                    [str(path)], cwd=str(path.parent),
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, shell=False, close_fds=True,
+                )
+            elif spec.steam_game_id:
+                # Identificador numérico constante cadastrado neste arquivo.
+                steam_path = resolve_app("steam")
+                if steam_path is None:
+                    raise ApplicationUnavailable("Steam não foi encontrado no ECHO.")
+                subprocess.Popen(
+                    [str(steam_path), "-applaunch", spec.steam_game_id],
+                    cwd=str(steam_path.parent),
+                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, shell=False, close_fds=True,
+                )
+            elif spec.aumid:
+                _shell_launch_aumid(spec.aumid)
         except OSError as exc:
             raise ApplicationUnavailable("Não foi possível iniciar este aplicativo no ECHO.") from exc
-        _LAST_LAUNCH[app_id] = now
 
-    return APPROVED_APPS[app_id].label
+        _LAST_LAUNCH[app_id] = now
+    return spec.label
