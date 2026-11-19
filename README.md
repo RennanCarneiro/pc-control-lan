@@ -2,12 +2,15 @@
 
 Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari), no mesmo Wi-Fi/rede doméstica.
 
-## Funcionalidades da v0.1
+## Funcionalidades atuais
 
 - Autenticação com senha local forte e sessão em cookie HttpOnly.
 - Status de CPU, RAM, disco e tempo ligado, atualizados a cada 5 segundos.
 - Bloqueio de tela, reinício e desligamento (com confirmação).
 - Interface responsiva para celular.
+- Interface clara/escura com preferência salva.
+- HTTPS local opcional via mkcert, com sessão confiável por 30 dias e revogação dos acessos salvos.
+- Inicialização automática após login no Windows (script de instalação incluído).
 
 **Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado (Wake-on-LAN), controle da tela, abrir aplicativos e acesso fora da LAN.
 
