@@ -51,6 +51,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles", "Microsoft VS Code/Code.exe"),
             ("ProgramFiles(x86)", "Microsoft VS Code/Code.exe"),
         ),
+        category="Desenvolvimento",
     ),
     "spotify": AppSpec(
         "Spotify",
@@ -59,6 +60,8 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("APPDATA", "Spotify/Spotify.exe"),
             ("LOCALAPPDATA", "Microsoft/WindowsApps/Spotify.exe"),
         ),
+        aumid="SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify",
+        category="Mídia",
     ),
     "chrome": AppSpec(
         "Google Chrome",
@@ -68,6 +71,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles(x86)", "Google/Chrome/Application/chrome.exe"),
             ("LOCALAPPDATA", "Google/Chrome/Application/chrome.exe"),
         ),
+        category="Navegadores",
     ),
     "edge": AppSpec(
         "Microsoft Edge",
@@ -76,6 +80,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles(x86)", "Microsoft/Edge/Application/msedge.exe"),
             ("ProgramFiles", "Microsoft/Edge/Application/msedge.exe"),
         ),
+        category="Navegadores",
     ),
     "discord": AppSpec(
         "Discord",
@@ -83,6 +88,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
         (
             ("LOCALAPPDATA", "Discord/app-*/Discord.exe"),
         ),
+        category="Comunicação",
     ),
     "steam": AppSpec(
         "Steam",
@@ -91,6 +97,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles(x86)", "Steam/steam.exe"),
             ("ProgramFiles", "Steam/steam.exe"),
         ),
+        category="Jogos",
     ),
     "firefox": AppSpec(
         "Mozilla Firefox",
@@ -99,6 +106,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles", "Mozilla Firefox/firefox.exe"),
             ("ProgramFiles(x86)", "Mozilla Firefox/firefox.exe"),
         ),
+        category="Navegadores",
     ),
     "vlc": AppSpec(
         "VLC Media Player",
@@ -107,6 +115,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles", "VideoLAN/VLC/vlc.exe"),
             ("ProgramFiles(x86)", "VideoLAN/VLC/vlc.exe"),
         ),
+        category="Mídia",
     ),
     # Programas Win32 identificados no inventário do ECHO.
     "brave": AppSpec(
@@ -299,6 +308,7 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("WINDIR", "System32/notepad.exe"),
             ("SystemRoot", "System32/notepad.exe"),
         ),
+        category="Escritório",
     ),
 }
 
