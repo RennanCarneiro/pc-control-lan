@@ -31,6 +31,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from windows_controls import AudioUnavailable, change_volume, get_volume_state, suspend_windows
+from app_launcher import (
+    APPROVED_APPS,
+    ApplicationUnavailable,
+    LaunchRateLimited,
+    launch_approved_app,
+    list_approved_apps,
+)
 
 BASE_DIR = Path(__file__).resolve().parent
 ENV_FILE = BASE_DIR / ".env"
@@ -301,6 +308,27 @@ def status(_: str = Depends(require_login)):
         "disk_percent": round(disk.percent, 1),
         "uptime_seconds": max(0, int(time.time() - psutil.boot_time())),
     }
+
+
+@app.get("/api/apps")
+def available_apps(_: str = Depends(require_login)):
+    """Somente IDs e nomes permitidos. Nunca entrega caminhos de arquivos."""
+    return {"apps": list_approved_apps()}
+
+
+@app.post("/api/apps/{app_id}/launch", dependencies=[Depends(require_panel_header)])
+def launch_app(app_id: str, _: str = Depends(require_login)):
+    """Sem shell, comandos, argumentos ou caminho fornecido pelo iPhone."""
+    if app_id not in APPROVED_APPS:
+        raise HTTPException(status_code=404, detail="Aplicativo não autorizado.")
+    try:
+        name = launch_approved_app(app_id)
+    except LaunchRateLimited as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except ApplicationUnavailable as exc:
+        LOGGER.warning("Abertura de aplicativo falhou para ID %s: %s", app_id, exc)
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"message": f"Solicitação para abrir {name} enviada ao ECHO."}
 
 
 @app.get("/api/volume")
