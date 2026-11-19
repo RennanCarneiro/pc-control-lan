@@ -21,15 +21,16 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="PC Control">
   <meta name="description" content="Controle local do seu computador Windows">
-  <title>PC Control — Visão geral</title>
-  <link rel="stylesheet" href="/static/style.css?v=3">
-  <script defer src="/static/app.js?v=3"></script>
+  <title>PC Control — Meu computador</title>
+  <link rel="stylesheet" href="/static/style.css?v=4">
+  <script defer src="/static/app.js?v=4"></script>
 </head>
+
 <body>
   <div class="app-shell">
     <header class="site-header">
       <div class="brand" aria-label="PC Control">
-        <span class="brand-mark">pc<span>.</span></span>
+        <span class="brand-mark" aria-hidden="true">pc<span>.</span></span>
         <span class="brand-name">PC Control</span>
       </div>
       <div class="header-tools">
@@ -47,134 +48,158 @@
     </header>
 
     <main class="app-main">
-      <section id="login-panel" class="auth-layout">
+      <section id="login-panel" class="auth-layout" aria-labelledby="login-title">
         <div class="auth-card">
-          <p class="eyebrow">ACESSO AO COMPUTADOR</p>
-          <h1>Bem-vindo de volta.</h1>
-          <p class="auth-description">Entre para gerenciar seu desktop pela rede local.</p>
+          <div class="auth-symbol" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="13" rx="2"/>
+              <path d="M8 21h8M12 17v4"/>
+            </svg>
+          </div>
+          <p class="eyebrow">ACESSO LOCAL</p>
+          <h1 id="login-title">Seu desktop, em um só lugar.</h1>
+          <p class="auth-description">Entre para acompanhar o computador e usar seus controles.</p>
           <form id="login-form">
             <label for="password">Senha de acesso</label>
-            <input id="password" type="password" autocomplete="current-password"
-                   required placeholder="Digite sua senha">
+            <input id="password" type="password" autocomplete="current-password" required placeholder="Digite sua senha">
             <button class="primary-button" id="login-button" type="submit">
-              Entrar <span aria-hidden="true">→</span>
+              Acessar painel
+              <svg class="button-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
             </button>
           </form>
           <p class="feedback" id="login-feedback" role="alert" aria-live="polite"></p>
-          <p class="auth-footnote">Sua senha está no arquivo <code>.env</code> do computador.</p>
+          <p class="auth-footnote">A senha fica armazenada no arquivo <code>.env</code> do seu PC.</p>
         </div>
       </section>
 
-      <section id="dashboard" hidden>
-        <div class="dashboard-layout">
-          <aside class="side-rail" aria-label="Navegação">
-            <p class="rail-label">PAINEL</p>
-            <div class="rail-item active">
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
-              <span>Visão geral</span>
-            </div>
-            <div class="rail-help">
-              <span class="rail-help-icon">i</span>
-              <span>Disponível apenas na sua rede doméstica.</span>
-            </div>
-          </aside>
-
-          <div class="workspace">
-            <div class="page-top">
-              <div>
-                <p class="eyebrow">MEU DISPOSITIVO</p>
-                <h1>Visão geral</h1>
-              </div>
-              <button id="logout" class="logout-button" type="button">Sair</button>
-            </div>
-
-            <section class="device-panel" aria-label="Computador conectado">
-              <div class="device-identity">
-                <div class="computer-symbol" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="19" height="14" rx="2"/><path d="M8 21h8M12 17.5V21"/></svg>
-                </div>
-                <div>
-                  <p class="device-type">Desktop Windows</p>
-                  <h2 id="computer-name">Seu computador</h2>
-                  <div id="connection-area" class="connection-state">
-                    <span class="connection-dot"></span>
-                    <span id="connection-text">Conectando...</span>
-                  </div>
-                </div>
-              </div>
-              <div class="device-details">
-                <div><span>Sistema</span><strong id="system-name">—</strong></div>
-                <div><span>Tempo ligado</span><strong id="uptime-value">—</strong></div>
-              </div>
-            </section>
-
-            <div class="content-grid">
-              <section class="controls-section" aria-labelledby="controls-title">
-                <div class="section-heading">
-                  <h2 id="controls-title">Controles</h2>
-                  <p>O que você deseja fazer?</p>
-                </div>
-                <div class="action-list">
-                  <button class="action-row" data-action="lock" type="button">
-                    <span class="action-symbol">
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                    </span>
-                    <span class="action-name"><strong>Bloquear tela</strong><small>Protege sua sessão</small></span>
-                    <span class="action-arrow" aria-hidden="true">→</span>
-                  </button>
-                  <button class="action-row" data-action="restart" type="button">
-                    <span class="action-symbol">
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 1-2.4-5.6"/><path d="M20 4v6h-6"/></svg>
-                    </span>
-                    <span class="action-name"><strong>Reiniciar</strong><small>Reinicia o Windows</small></span>
-                    <span class="action-arrow" aria-hidden="true">→</span>
-                  </button>
-                  <button class="action-row" data-action="shutdown" type="button">
-                    <span class="action-symbol">
-                      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v10"/><path d="M6.2 5.8a9 9 0 1 0 11.6 0"/></svg>
-                    </span>
-                    <span class="action-name"><strong>Desligar</strong><small>Encerra o sistema</small></span>
-                    <span class="action-arrow" aria-hidden="true">→</span>
-                  </button>
-                </div>
-                <p class="feedback" id="action-feedback" role="status" aria-live="polite"></p>
-              </section>
-
-              <section class="performance-section" aria-labelledby="performance-title">
-                <div class="section-heading performance-heading">
-                  <h2 id="performance-title">Desempenho</h2>
-                  <span id="last-sync">Atualização automática</span>
-                </div>
-                <div class="performance-body">
-                  <div class="metric">
-                    <div class="metric-top"><span>Processador</span><strong><span id="cpu-value">—</span>%</strong></div>
-                    <div class="meter"><div id="cpu-bar" class="meter-fill"></div></div>
-                    <div class="metric-note">Uso da CPU</div>
-                  </div>
-                  <div class="metric">
-                    <div class="metric-top"><span>Memória</span><strong><span id="ram-value">—</span>%</strong></div>
-                    <div class="meter"><div id="ram-bar" class="meter-fill"></div></div>
-                    <div class="metric-note" id="ram-total">—</div>
-                  </div>
-                  <div class="metric">
-                    <div class="metric-top"><span>Armazenamento</span><strong><span id="disk-value">—</span>%</strong></div>
-                    <div class="meter"><div id="disk-bar" class="meter-fill"></div></div>
-                    <div class="metric-note">Espaço utilizado no disco</div>
-                  </div>
-                </div>
-              </section>
-            </div>
-
-            <p class="bottom-note">Para ligar o PC quando estiver desligado, será necessário configurar o Wake-on-LAN.</p>
+      <section id="dashboard" class="dashboard" hidden>
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">PAINEL DE CONTROLE</p>
+            <h1>Meu computador</h1>
+            <p class="page-subtitle">Gerencie seu desktop de forma simples e rápida.</p>
           </div>
+          <button id="logout" class="logout-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5m5 5H9"/></svg>
+            <span>Sair</span>
+          </button>
+        </div>
+
+        <section class="device-card" aria-label="Dispositivo conectado">
+          <div class="device-art" aria-hidden="true">
+            <div class="screen-shell">
+              <div class="screen-surface">
+                <div class="screen-accent"></div>
+                <span class="screen-sun"></span>
+                <span class="screen-hill first"></span>
+                <span class="screen-hill second"></span>
+              </div>
+            </div>
+            <div class="screen-stand"></div>
+            <div class="screen-foot"></div>
+          </div>
+          <div class="device-main">
+            <div class="device-topline">SEU DESKTOP <span class="device-topline-sep">/</span> WINDOWS</div>
+            <h2 id="computer-name">Seu computador</h2>
+            <div class="connection-state" id="connection-area">
+              <span class="connection-dot"></span>
+              <span id="connection-text">Conectando...</span>
+            </div>
+          </div>
+          <div class="device-facts">
+            <div class="device-fact">
+              <span>Sistema operacional</span>
+              <strong id="system-name">—</strong>
+            </div>
+            <div class="device-fact">
+              <span>Tempo ligado</span>
+              <strong id="uptime-value">—</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="controls-section" aria-labelledby="controls-title">
+          <div class="section-heading">
+            <div>
+              <h2 id="controls-title">Ações rápidas</h2>
+              <p>Execute comandos sem sair do painel.</p>
+            </div>
+          </div>
+          <div class="action-grid">
+            <button class="action-tile" data-action="lock" type="button">
+              <span class="action-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>
+                </svg>
+              </span>
+              <span class="action-body"><strong>Bloquear tela</strong><small>Mantenha sua sessão protegida.</small></span>
+              <svg class="action-chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button class="action-tile" data-action="restart" type="button">
+              <span class="action-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20 11a8 8 0 1 1-2.4-5.6"/><path d="M20 4v6h-6"/>
+                </svg>
+              </span>
+              <span class="action-body"><strong>Reiniciar</strong><small>Reinicie o Windows remotamente.</small></span>
+              <svg class="action-chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button class="action-tile action-power" data-action="shutdown" type="button">
+              <span class="action-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v10"/><path d="M6.2 5.8a9 9 0 1 0 11.6 0"/>
+                </svg>
+              </span>
+              <span class="action-body"><strong>Desligar</strong><small>Encerre o computador com segurança.</small></span>
+              <svg class="action-chevron" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <p class="feedback action-feedback" id="action-feedback" role="status" aria-live="polite"></p>
+        </section>
+
+        <section class="performance-section" aria-labelledby="performance-title">
+          <div class="section-heading performance-heading">
+            <div>
+              <h2 id="performance-title">Desempenho</h2>
+              <p>Acompanhe o uso dos recursos.</p>
+            </div>
+            <span class="updated-at">
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 1-2.4-5.6"/><path d="M20 4v6h-6"/></svg>
+              <span id="last-sync">Atualização automática</span>
+            </span>
+          </div>
+          <div class="performance-panel">
+            <div class="metric">
+              <div class="metric-top"><span>Processador</span><strong><span id="cpu-value">—</span>%</strong></div>
+              <div class="meter"><div id="cpu-bar" class="meter-fill"></div></div>
+              <p class="metric-note">Uso da CPU</p>
+            </div>
+            <div class="metric">
+              <div class="metric-top"><span>Memória</span><strong><span id="ram-value">—</span>%</strong></div>
+              <div class="meter"><div id="ram-bar" class="meter-fill"></div></div>
+              <p class="metric-note" id="ram-total">—</p>
+            </div>
+            <div class="metric">
+              <div class="metric-top"><span>Armazenamento</span><strong><span id="disk-value">—</span>%</strong></div>
+              <div class="meter"><div id="disk-bar" class="meter-fill"></div></div>
+              <p class="metric-note">Espaço utilizado no disco</p>
+            </div>
+          </div>
+        </section>
+        <div class="help-note">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+          <p>Para ligar o PC quando estiver desligado, precisaremos configurar o Wake-on-LAN.</p>
         </div>
       </section>
     </main>
-    <footer class="site-footer">PC Control <span>·</span> Acesso somente pela rede local</footer>
+    <footer class="site-footer"><span>PC Control</span><span class="footer-separator">·</span><span>Disponível somente na sua rede local</span></footer>
   </div>
 
   <dialog id="action-dialog" class="confirm-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-message">
     <div class="dialog-inner">
+      <div class="dialog-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>
+      </div>
       <h2 id="dialog-title">Confirmar ação</h2>
       <p id="dialog-message"></p>
       <div class="dialog-buttons">
