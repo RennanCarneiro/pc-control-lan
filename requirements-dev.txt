@@ -1,0 +1,3 @@
+# Dependências extras usadas apenas nos testes e na CI.
+-r requirements.txt
+httpx>=0.27,<1
