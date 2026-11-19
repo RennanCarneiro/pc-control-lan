@@ -296,12 +296,51 @@ const APP_SYMBOLS = Object.freeze({
   discord: 'DS',
   steam: 'ST',
   firefox: 'FF',
-  vlc: 'VLC'
+  vlc: 'VLC',
+  brave: 'BR', dbeaver: 'DB', docker: 'DK', fluxer: 'FL',
+  krita: 'KR', libreoffice: 'LO', lowriter: 'WR', localc: 'CA',
+  loimpress: 'IM', lodraw: 'DR', lobase: 'BA', lomath: 'MA',
+  matlab: 'MT', nvidiaapp: 'NV', onedrive: 'OD', positron: 'PS',
+  qbittorrent: 'QB', hydra: 'HY', riot: 'RT', rockstar: 'RS',
+  gitgui: 'GT', mediaplayer: 'MP', chatgpt: 'AI', whatsapp: 'WA',
+  calculator: 'CAL', clock: 'CL', paint: 'PT', snipping: 'SN',
+  photos: 'PH', clipchamp: 'CC', speedtest: 'ST', xbox: 'XB',
+  gamebar: 'GB'
 });
 
 const appsList = $('#apps-list');
 const appsFeedback = $('#apps-feedback');
 const appsRefresh = $('#apps-refresh');
+const appsSearch = $('#apps-search');
+const appsShowUnavailable = $('#apps-show-unavailable');
+const appsCount = $('#apps-count');
+let appsCatalog = [];
+
+function renderAppsCatalog() {
+  const search = appsSearch.value.trim().toLocaleLowerCase('pt-BR');
+  const visible = appsCatalog.filter(app =>
+    (appsShowUnavailable.checked || app.available) &&
+    (app.name.toLocaleLowerCase('pt-BR').includes(search) ||
+     (app.category || '').toLocaleLowerCase('pt-BR').includes(search))
+  );
+  const available = appsCatalog.filter(app => app.available).length;
+  appsCount.textContent = available + ' disponíveis de ' +
+    appsCatalog.length + ' autorizados · exibindo ' + visible.length;
+
+  if (!visible.length) {
+    const empty = document.createElement('p');
+    empty.className = 'apps-loading';
+    empty.textContent = search
+      ? 'Nenhum aplicativo corresponde à busca.'
+      : 'Nenhum aplicativo nesta seleção. Marque “Mostrar não detectados” para conferir o catálogo.';
+    appsList.replaceChildren(empty);
+    return;
+  }
+  appsList.replaceChildren(...visible.map(createAppCard));
+}
+
+appsSearch.addEventListener('input', renderAppsCatalog);
+appsShowUnavailable.addEventListener('change', renderAppsCatalog);
 
 function createAppCard(app) {
   const card = document.createElement('div');
@@ -317,9 +356,11 @@ function createAppCard(app) {
   const name = document.createElement('strong');
   name.textContent = app.name;
   const status = document.createElement('small');
+  const category = app.category || 'Outros';
   status.textContent = !isSecurePanel ? 'Requer HTTPS'
-    : (!app.available ? 'Não encontrado'
-    : (app.running ? 'Janela aberta' : 'Disponível no ECHO'));
+    : (!app.available ? category + ' · Não detectado'
+    : (app.running && app.can_close ? 'Janela aberta' : category +
+       (!app.can_close ? ' · Apenas abrir' : ' · Disponível')));
   description.append(name, status);
 
   const controls = document.createElement('div');
@@ -336,7 +377,8 @@ function createAppCard(app) {
   closeButton.className = 'app-launch app-close';
   closeButton.type = 'button';
   closeButton.textContent = 'Fechar';
-  closeButton.disabled = !isSecurePanel || !app.running;
+  closeButton.hidden = !app.can_close;
+  closeButton.disabled = !isSecurePanel || !app.running || !app.can_close;
   closeButton.setAttribute('aria-label', 'Fechar janelas de ' + app.name + ' no ECHO');
 
   async function sendCommand(action) {
@@ -373,7 +415,7 @@ function createAppCard(app) {
       }
     } finally {
       openButton.disabled = !app.available || !isSecurePanel;
-      closeButton.disabled = !app.running || !isSecurePanel;
+      closeButton.disabled = !app.running || !app.can_close || !isSecurePanel;
     }
   }
 
@@ -395,16 +437,13 @@ async function refreshApps() {
   try {
     const data = await api('/api/apps');
     if (dashboard.hidden) return;
-    const apps = Array.isArray(data.apps) ? data.apps : [];
-    if (!apps.length) {
-      loading.textContent = 'Nenhum aplicativo autorizado está disponível.';
-      return;
-    }
-    apps.sort((a, b) =>
+    appsCatalog = Array.isArray(data.apps) ? data.apps : [];
+    appsCatalog.sort((a, b) =>
       Number(b.running) - Number(a.running) ||
-      Number(b.available) - Number(a.available)
+      Number(b.available) - Number(a.available) ||
+      a.name.localeCompare(b.name, 'pt-BR')
     );
-    appsList.replaceChildren(...apps.map(createAppCard));
+    renderAppsCatalog();
   } catch (error) {
     if (dashboard.hidden) return;
     loading.textContent = 'Não foi possível carregar os aplicativos.';
