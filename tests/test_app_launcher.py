@@ -64,9 +64,12 @@ class ApplicationLauncherTests(unittest.TestCase):
         spawn.assert_called_once()
 
     def test_list_does_not_reveal_executable_paths(self):
+        # Isola Win32 e Microsoft Store: o teste não deve depender dos apps
+        # realmente instalados na máquina onde a suíte está sendo executada.
         with patch("app_launcher.resolve_app", return_value=None):
             with patch("app_launcher._approved_windows", return_value={}):
-                apps = app_launcher.list_approved_apps()
+                with patch("app_launcher._installed_aumids", return_value=set()):
+                    apps = app_launcher.list_approved_apps()
         self.assertTrue(apps)
         self.assertTrue(all(set(app) == {"id", "name", "available", "running", "can_close", "category", "kind"} for app in apps))
         self.assertTrue(all(not app["available"] and not app["running"] for app in apps))
@@ -74,7 +77,8 @@ class ApplicationLauncherTests(unittest.TestCase):
     def test_running_status_only_when_matching_window_found(self):
         with patch("app_launcher.resolve_app", return_value=Path("C:/any/app.exe")):
             with patch("app_launcher._approved_windows", return_value={"edge": [(1234, 33)]}):
-                apps = app_launcher.list_approved_apps()
+                with patch("app_launcher._installed_aumids", return_value=set()):
+                    apps = app_launcher.list_approved_apps()
         by_id = {app["id"]: app for app in apps}
         self.assertTrue(by_id["edge"]["running"])
         self.assertFalse(by_id["spotify"]["running"])
