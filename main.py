@@ -7,12 +7,14 @@ NUNCA publique esta API diretamente na internet.
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import ipaddress
 import logging
 import os
 import platform
 import secrets
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -38,6 +40,70 @@ SESSIONS: dict[str, float] = {}
 FAILED_LOGINS: dict[str, list[float]] = {}
 LOGIN_WINDOW_SECONDS = 5 * 60
 MAX_FAILED_LOGINS = 8
+REMEMBER_SECONDS = 30 * 24 * 60 * 60
+DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or (BASE_DIR / ".local")) / "PCControlLAN"
+SESSION_DB = DATA_DIR / "remembered_sessions.sqlite3"
+
+
+def session_digest(token: str) -> str:
+    """Nunca guardar o token de acesso em texto puro no SQLite."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def session_store() -> sqlite3.Connection:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(SESSION_DB, timeout=10)
+    conn.execute(
+        """CREATE TABLE IF NOT EXISTS trusted_sessions (
+            token_hash TEXT PRIMARY KEY,
+            created_at INTEGER NOT NULL,
+            expires_at INTEGER NOT NULL
+        )"""
+    )
+    return conn
+
+
+def store_trusted_session(token: str) -> None:
+    now = int(time.time())
+    with session_store() as conn:
+        conn.execute("DELETE FROM trusted_sessions WHERE expires_at <= ?", (now,))
+        conn.execute(
+            "INSERT INTO trusted_sessions (token_hash, created_at, expires_at) VALUES (?, ?, ?)",
+            (session_digest(token), now, now + REMEMBER_SECONDS),
+        )
+
+
+def is_trusted_session(token: str) -> bool:
+    with session_store() as conn:
+        row = conn.execute(
+            "SELECT expires_at FROM trusted_sessions WHERE token_hash = ?",
+            (session_digest(token),),
+        ).fetchone()
+        if row is None:
+            return False
+        if row[0] <= int(time.time()):
+            conn.execute(
+                "DELETE FROM trusted_sessions WHERE token_hash = ?",
+                (session_digest(token),),
+            )
+            return False
+    return True
+
+
+def forget_session(token: str) -> None:
+    with session_store() as conn:
+        conn.execute(
+            "DELETE FROM trusted_sessions WHERE token_hash = ?",
+            (session_digest(token),),
+        )
+
+
+def revoke_all_trusted_sessions() -> int:
+    with session_store() as conn:
+        count = conn.execute("SELECT COUNT(*) FROM trusted_sessions").fetchone()[0]
+        conn.execute("DELETE FROM trusted_sessions")
+        return count
+
 
 
 def load_or_create_password() -> str:
@@ -63,6 +129,8 @@ def load_or_create_password() -> str:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.password = load_or_create_password()
+    with session_store() as conn:
+        conn.execute("DELETE FROM trusted_sessions WHERE expires_at <= ?", (int(time.time()),))
     psutil.cpu_percent(interval=None)
     yield
     SESSIONS.clear()
@@ -92,6 +160,13 @@ async def restrict_to_local_hosts(request: Request, call_next):
         if not allowed:
             return JSONResponse(status_code=400, content={"detail": "Use o IPv4 local do PC."})
 
+    # Rejeita requests de outro site sem permitir CORS nem origens externas.
+    if request.url.path.startswith("/api/") and request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin = request.headers.get("origin")
+        expected_origin = f"{request.url.scheme}://{request.headers.get('host', '')}"
+        if origin is not None and origin != expected_origin:
+            return JSONResponse(status_code=403, content={"detail": "Origem não permitida."})
+
     response = await call_next(request)
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
@@ -100,6 +175,7 @@ async def restrict_to_local_hosts(request: Request, call_next):
 
 class LoginPayload(BaseModel):
     password: str = Field(min_length=1, max_length=256)
+    remember_device: bool = False
 
 
 def require_panel_header(x_pc_panel: str | None = Header(default=None)):
@@ -108,14 +184,20 @@ def require_panel_header(x_pc_panel: str | None = Header(default=None)):
         raise HTTPException(status_code=403, detail="Requisição inválida.")
 
 
-def require_login(session: str | None = Cookie(default=None, alias=COOKIE_NAME)) -> str:
+def require_login(
+    request: Request,
+    session: str | None = Cookie(default=None, alias=COOKIE_NAME),
+) -> str:
     if not session:
         raise HTTPException(status_code=401, detail="Faça login para continuar.")
     expiry = SESSIONS.get(session, 0)
-    if expiry <= time.monotonic():
-        SESSIONS.pop(session, None)
-        raise HTTPException(status_code=401, detail="Sua sessão expirou.")
-    return session
+    if expiry > time.monotonic():
+        return session
+    SESSIONS.pop(session, None)
+    # Tokens de 30 dias nunca são aceitos por HTTP.
+    if request.url.scheme == "https" and is_trusted_session(session):
+        return session
+    raise HTTPException(status_code=401, detail="Sua sessão expirou.")
 
 
 @app.get("/", include_in_schema=False)
@@ -136,26 +218,46 @@ def login(payload: LoginPayload, request: Request, response: Response):
         attempts.append(now)
         raise HTTPException(status_code=401, detail="Senha incorreta.")
 
+    if payload.remember_device and request.url.scheme != "https":
+        raise HTTPException(
+            status_code=400,
+            detail="Para confiar neste dispositivo por 30 dias, ative o HTTPS local.",
+        )
+
     FAILED_LOGINS.pop(ip, None)
     session = secrets.token_urlsafe(32)
-    SESSIONS[session] = now + SESSION_SECONDS
+    if payload.remember_device:
+        store_trusted_session(session)
+    else:
+        SESSIONS[session] = now + SESSION_SECONDS
+
     response.set_cookie(
         key=COOKIE_NAME,
         value=session,
-        max_age=SESSION_SECONDS,
+        max_age=REMEMBER_SECONDS if payload.remember_device else SESSION_SECONDS,
         httponly=True,
         samesite="strict",
-        secure=False,
+        secure=request.url.scheme == "https",
         path="/",
     )
-    return {"message": "Autenticado"}
+    return {"message": "Autenticado", "remembered": payload.remember_device}
 
 
 @app.post("/api/logout", dependencies=[Depends(require_panel_header)])
 def logout(response: Response, session: str = Depends(require_login)):
     SESSIONS.pop(session, None)
+    forget_session(session)
     response.delete_cookie(COOKIE_NAME, path="/")
     return {"message": "Sessão encerrada"}
+
+
+@app.post("/api/trusted-devices/revoke-all", dependencies=[Depends(require_panel_header)])
+def revoke_trusted_devices(response: Response, _: str = Depends(require_login)):
+    """Revoga todos os dispositivos lembrados e encerra a sessão atual."""
+    removed = revoke_all_trusted_sessions()
+    SESSIONS.clear()
+    response.delete_cookie(COOKIE_NAME, path="/")
+    return {"message": "Dispositivos confiáveis desconectados.", "revoked": removed}
 
 
 @app.get("/api/status")
@@ -210,8 +312,33 @@ def take_action(action: str, _: str = Depends(require_login)):
 
 
 if __name__ == "__main__":
+    # A configuracao TLS precisa ser carregada antes do Uvicorn iniciar.
+    load_dotenv(ENV_FILE, override=False)
+    cert_setting = os.getenv("PC_CONTROL_TLS_CERT", "").strip()
+    key_setting = os.getenv("PC_CONTROL_TLS_KEY", "").strip()
+    if bool(cert_setting) != bool(key_setting):
+        raise RuntimeError("Configure PC_CONTROL_TLS_CERT e PC_CONTROL_TLS_KEY juntos.")
+
+    uvicorn_options: dict = {}
+    scheme = "http"
+    if cert_setting and key_setting:
+        cert_path = Path(cert_setting)
+        key_path = Path(key_setting)
+        if not cert_path.is_absolute():
+            cert_path = BASE_DIR / cert_path
+        if not key_path.is_absolute():
+            key_path = BASE_DIR / key_path
+        if not cert_path.is_file() or not key_path.is_file():
+            raise RuntimeError("Certificado HTTPS não encontrado. Confira as configurações do .env.")
+        uvicorn_options = {"ssl_certfile": str(cert_path), "ssl_keyfile": str(key_path)}
+        scheme = "https"
+
     print("\nPC Control LAN")
-    print(f"Abra no PC: http://127.0.0.1:{PORT}")
-    print("No iPhone, use http://IPV4-DO-PC:8765 (descubra com ipconfig)")
+    print(f"Abra no PC: {scheme}://127.0.0.1:{PORT}")
+    print(f"No iPhone: {scheme}://IPV4-DO-PC:{PORT}")
+    if scheme == "https":
+        print("Conexão TLS ativada. Dispositivos confiáveis disponíveis por 30 dias.")
+    else:
+        print("HTTP local: login de 8 horas, sem opção de dispositivo confiável.")
     print("Permita acesso somente em redes privadas no Firewall do Windows.\n")
-    uvicorn.run(app, host="0.0.0.0", port=PORT, access_log=False)
+    uvicorn.run(app, host="0.0.0.0", port=PORT, access_log=False, **uvicorn_options)
