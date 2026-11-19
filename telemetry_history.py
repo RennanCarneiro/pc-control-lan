@@ -6,6 +6,7 @@ arquivos, nomes de processos ou atividade do navegador.
 from __future__ import annotations
 
 import logging
+from contextlib import closing
 import sqlite3
 import threading
 import time
@@ -32,7 +33,7 @@ class TelemetryHistory:
 
     def initialize(self) -> None:
         with self._lock:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute(
                     """CREATE TABLE IF NOT EXISTS telemetry (
                         timestamp INTEGER PRIMARY KEY,
@@ -55,7 +56,7 @@ class TelemetryHistory:
         cpu_temp = sensor.get("temperature_c") if sensor else None
         now = int(time.time())
         with self._lock:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute(
                     "INSERT OR REPLACE INTO telemetry(timestamp,cpu,ram,gpu,cpu_temp) "
                     "VALUES (?,?,?,?,?)",
@@ -71,7 +72,7 @@ class TelemetryHistory:
         if not isinstance(hours, int) or not 1 <= hours <= 24:
             raise ValueError("Intervalo permitido: de 1 a 24 horas.")
         with self._lock:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 rows = connection.execute(
                     "SELECT timestamp,cpu,ram,gpu,cpu_temp FROM telemetry "
                     "WHERE timestamp >= ? ORDER BY timestamp",
