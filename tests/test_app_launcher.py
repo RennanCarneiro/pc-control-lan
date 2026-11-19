@@ -10,14 +10,16 @@ import app_launcher
 class ApplicationLauncherTests(unittest.TestCase):
     def setUp(self):
         app_launcher._LAST_LAUNCH.clear()
+        app_launcher._LAST_CLOSE.clear()
 
     def tearDown(self):
         app_launcher._LAST_LAUNCH.clear()
+        app_launcher._LAST_CLOSE.clear()
 
     def test_catalog_contains_only_preapproved_ids(self):
         self.assertEqual(
             set(app_launcher.APPROVED_APPS),
-            {"vscode", "spotify", "chrome", "edge", "notepad"},
+            {"vscode", "spotify", "chrome", "edge", "notepad", "discord", "steam", "firefox", "vlc"},
         )
 
     def test_unknown_id_is_rejected_without_launching(self):
@@ -56,10 +58,61 @@ class ApplicationLauncherTests(unittest.TestCase):
 
     def test_list_does_not_reveal_executable_paths(self):
         with patch("app_launcher.resolve_app", return_value=None):
-            apps = app_launcher.list_approved_apps()
+            with patch("app_launcher._approved_windows", return_value={}):
+                apps = app_launcher.list_approved_apps()
         self.assertTrue(apps)
-        self.assertTrue(all(set(app) == {"id", "name", "available"} for app in apps))
-        self.assertTrue(all(not app["available"] for app in apps))
+        self.assertTrue(all(set(app) == {"id", "name", "available", "running"} for app in apps))
+        self.assertTrue(all(not app["available"] and not app["running"] for app in apps))
+
+    def test_running_status_only_when_matching_window_found(self):
+        with patch("app_launcher.resolve_app", return_value=Path("C:/any/app.exe")):
+            with patch("app_launcher._approved_windows", return_value={"edge": [(1234, 33)]}):
+                apps = app_launcher.list_approved_apps()
+        by_id = {app["id"]: app for app in apps}
+        self.assertTrue(by_id["edge"]["running"])
+        self.assertFalse(by_id["spotify"]["running"])
+
+    def test_unknown_close_is_rejected(self):
+        with self.assertRaises(KeyError):
+            app_launcher.close_approved_app("powershell")
+
+    def test_close_without_visible_windows_does_not_kill_processes(self):
+        with patch.object(app_launcher.sys, "platform", "win32"):
+            with patch("app_launcher._approved_windows", return_value={}):
+                with patch("app_launcher.psutil.Process") as process:
+                    with self.assertRaises(app_launcher.ApplicationUnavailable):
+                        app_launcher.close_approved_app("edge")
+                    process.assert_not_called()
+
+    def test_close_uses_only_graceful_wm_close(self):
+        import ctypes
+        from ctypes import wintypes
+        from unittest.mock import MagicMock
+
+        executable = Path("C:/Program Files/Microsoft/Edge/Application/msedge.exe")
+        user32 = MagicMock()
+
+        def set_window_pid(hwnd, ptr):
+            ctypes.cast(ptr, ctypes.POINTER(wintypes.DWORD)).contents.value = 2000
+            return 1
+
+        user32.GetWindowThreadProcessId.side_effect = set_window_pid
+        user32.PostMessageW.return_value = 1
+        process = MagicMock()
+        process.name.return_value = "msedge.exe"
+        process.exe.return_value = str(executable)
+
+        with patch.object(app_launcher.sys, "platform", "win32"):
+            with patch("app_launcher._approved_windows", return_value={"edge": [(2000, 77)]}):
+                with patch("app_launcher.resolve_app", return_value=executable):
+                    with patch("app_launcher.psutil.Process", return_value=process):
+                        with patch.object(app_launcher.ctypes, "WinDLL", create=True, return_value=user32):
+                            name, count = app_launcher.close_approved_app("edge")
+
+        self.assertEqual((name, count), ("Microsoft Edge", 1))
+        user32.PostMessageW.assert_called_once_with(77, 0x0010, 0, 0)
+        process.terminate.assert_not_called()
+        process.kill.assert_not_called()
 
 
 if __name__ == "__main__":
