@@ -172,7 +172,10 @@ async def lifespan(app: FastAPI):
     with session_store() as conn:
         conn.execute("DELETE FROM trusted_sessions WHERE expires_at <= ?", (int(time.time()),))
     psutil.cpu_percent(interval=None)
-    HISTORY.start()
+    try:
+        HISTORY.start()
+    except (OSError, sqlite3.DatabaseError):
+        LOGGER.exception("Histórico opcional indisponível; demais controles continuam ativos")
     try:
         yield
     finally:
@@ -368,7 +371,12 @@ def performance_history(
     _: str = Depends(require_login),
 ):
     """Histórico local por até 24 horas, sem processos, IDs ou caminhos."""
-    return {"hours": hours, "points": HISTORY.history(hours)}
+    try:
+        return {"hours": hours, "points": HISTORY.history(hours)}
+    except (OSError, sqlite3.DatabaseError) as exc:
+        raise HTTPException(
+            status_code=503, detail="Histórico temporariamente indisponível."
+        ) from exc
 
 
 @app.get("/api/tools/features")
