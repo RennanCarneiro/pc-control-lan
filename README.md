@@ -8,13 +8,40 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - Status de CPU, RAM, disco e tempo ligado, atualizados a cada 5 segundos.
 - Bloqueio de tela, suspensão, reinício e desligamento (com confirmação).
 - Volume do Windows: aumentar/diminuir 5% e silenciar/reativar áudio (biblioteca opcional pycaw).
+- Abrir aplicativos aprovados do Windows diretamente pelo iPhone (com confirmação e limite de repetição).
 - Interface responsiva para celular.
 - Interface clara/escura com preferência salva.
 - HTTPS local opcional via mkcert, com sessão confiável por 30 dias e revogação dos acessos salvos.
 - Inicialização automática após login no Windows (script de instalação incluído).
 - PWA para iPhone com icone proprio, modo standalone e tela offline segura.
 
-**Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado (Wake-on-LAN), controle da tela, abrir aplicativos e acesso fora da LAN.
+**Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado diretamente pela PWA (Wake-on-LAN usa app próprio no iPhone), controle da tela e acesso fora da LAN.
+
+## Abrir aplicativos pelo iPhone
+
+A seção **Aplicativos** detecta os programas que o ECHO possui instalados e mostra o botão **Abrir** apenas para os disponíveis. Os primeiros IDs autorizados são **Visual Studio Code, Spotify, Google Chrome, Microsoft Edge e Bloco de Notas**. Uma confirmação é exigida antes de enviar o comando.
+
+O painel **não executa comandos arbitrários, scripts ou caminhos informados pelo celular**: a API recebe apenas um ID da lista fixa em `app_launcher.py`. O processo é iniciado sem shell e sem argumentos. A abertura do mesmo app é limitada a uma solicitação a cada quatro segundos, evitando janelas duplicadas por múltiplos toques. A API exige sessão autenticada e cabeçalho `X-PC-Panel: 1` nos POSTs, como nas demais funções.
+
+A detecção combina caminhos de instalação comuns e o registro `App Paths` do Windows. Caso uma instalação não seja encontrada — especialmente apps instalados pela Microsoft Store — você pode configurar o caminho **localmente** no `.env`, por exemplo:
+
+```dotenv
+PC_CONTROL_APP_VSCODE=C:\\Users\\SeuUsuario\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe
+```
+
+O caminho deve ser absoluto e apontar para um arquivo `.exe` existente. As variáveis opcionais seguem o padrão `PC_CONTROL_APP_VSCODE`, `PC_CONTROL_APP_SPOTIFY`, `PC_CONTROL_APP_CHROME`, `PC_CONTROL_APP_EDGE` e `PC_CONTROL_APP_NOTEPAD`. Apenas o usuário do PC pode alterar o `.env`, que nunca deve ser compartilhado ou enviado ao GitHub. Após editar o `.env`, reinicie o servidor e pressione **Atualizar** na seção Aplicativos.
+
+**Importante:** o servidor inicia os programas na sessão do Windows em que ele está rodando. O PC precisa estar ligado e o usuário do Windows deve ter feito login. Abrir um programa não equivale a desbloquear uma sessão bloqueada: o aplicativo pode ser iniciado, mas a tela continuará bloqueada.
+
+Para testar após o `git pull origin main` e reiniciar o servidor, comece pelo **Bloco de Notas** ou **Microsoft Edge**, se aparecerem como disponíveis. Os controles existentes de energia, volume, login e HTTPS permanecem separados.
+
+### Testes do lançador
+
+```powershell
+.\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
+```
+
+Os testes usam simulações de processos: não abrem de verdade nenhum aplicativo e não executam comandos de suspensão/desligamento.
 
 ## Controles de áudio e suspensão
 
@@ -180,6 +207,7 @@ frontend/offline.html   Tela de sem conexao
 frontend/manifest.webmanifest   Metadados da PWA
 frontend/icons/         Icones PNG da PWA
 windows_controls.py    Controle de volume/suspensão no Windows
+app_launcher.py       Lista permitida e abertura de aplicativos
 requirements-audio.txt  Dependência opcional do áudio
 requirements.txt       Dependências
 .gitignore             Exclusão de senhas e arquivos locais
