@@ -11,6 +11,7 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - Interface clara/escura com preferência salva.
 - HTTPS local opcional via mkcert, com sessão confiável por 30 dias e revogação dos acessos salvos.
 - Inicialização automática após login no Windows (script de instalação incluído).
+- PWA para iPhone com icone proprio, modo standalone e tela offline segura.
 
 **Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado (Wake-on-LAN), controle da tela, abrir aplicativos e acesso fora da LAN.
 
@@ -31,6 +32,22 @@ Teste primeiro no próprio desktop: http://127.0.0.1:8765
 Para acessar pelo iPhone, execute `ipconfig`, encontre o IPv4 da interface de rede ativa e abra no Safari `http://IP-DO-PC:8765` (exemplo: `http://192.168.1.50:8765`). O celular deve estar na mesma rede do PC. Se o Windows Firewall solicitar acesso, permita **somente em redes privadas**. O desktop pode estar conectado por cabo, desde que faça parte da mesma LAN.
 
 Para criar um atalho no iPhone: Safari → Compartilhar → Adicionar à Tela de Início.
+
+## Instalar como aplicativo no iPhone (PWA)
+
+A interface pode ser instalada na Tela de Inicio do iPhone sem App Store, com um icone **pc.** proprio e abertura independente do Safari. O modo app usa o mesmo HTTPS local e continua acessivel **somente na rede domestica**. Nao funciona como controle remoto quando o ECHO esta desligado ou o celular esta fora da rede.
+
+**Pre-requisito:** ter concluido a configuracao de HTTPS com certificado confiavel no iPhone, como descrito abaixo. A instalacao da PWA nao substitui autenticação nem HTTPS.
+
+1. No ECHO, na pasta do projeto, execute `git pull origin main`.
+2. **Reinicie o servidor Python** para carregar `/manifest.webmanifest` e `/sw.js` (se roda manualmente: `Ctrl+C` e `python main.py`; se usa inicio automatico: saia da sessao do Windows e entre novamente).
+3. No Safari do iPhone, conectado ao Wi-Fi local, acesse `https://IPV4-DO-PC:8765`. Confirme que nao aparece aviso de certificado.
+4. Toque em **Compartilhar > Adicionar a Tela de Inicio** e, se aparecer, deixe **Abrir como App** ativado. Confirme **Adicionar**.
+5. Abra o novo icone **PC Control** na Tela de Inicio. Se pedir a senha pela primeira vez, entre e selecione **Confiar neste iPhone por 30 dias**. Dependendo do iOS, o app instalado pode ter armazenamento de cookies separado do Safari.
+
+**O que acontece sem conexao:** uma tela neutra informa que o ECHO esta indisponivel e oferece **Tentar novamente**, sem mostrar controles funcionais nem dados antigos. O service worker armazena somente arquivos publicos da interface (CSS, JS, icones e tela offline). **Nunca armazena** respostas de `/api/*`, senha, cookies ou status do computador. Toda navegacao normal e recebida diretamente do servidor.
+
+**Atualizacoes:** apos um novo `git pull` e reinicio do servidor, abra novamente o app. Os assets estaticos possuem versao para evitar cache antigo. Se o iPhone ainda mostrar uma versao anterior, encerre e reabra o app.
 
 ## Inicialização automática no Windows
 
@@ -130,8 +147,12 @@ Reinicie o servidor depois. As sessoes de 30 dias nao funcionam em HTTP, e senha
 ```text
 main.py                FastAPI, autenticação, métricas e comandos Windows
 frontend/index.html    Interface
-frontend/style.css     Estilos responsivos
-frontend/app.js        Login, gráficos e botões
+frontend/style.css     Estilos responsivos, tema e safe areas do iPhone
+frontend/app.js        Login, status, comandos e registro da PWA
+frontend/sw.js         Service worker; apenas cache de arquivos publicos
+frontend/offline.html   Tela de sem conexao
+frontend/manifest.webmanifest   Metadados da PWA
+frontend/icons/         Icones PNG da PWA
 requirements.txt       Dependências
 .gitignore             Exclusão de senhas e arquivos locais
 README.md              Instruções
@@ -140,7 +161,7 @@ scripts/                Inicialização automática e configuração HTTPS
 
 ## Próximas etapas
 
-1. Testes no desktop Windows e Safari.
+1. Validar modo PWA no iPhone (icone, sessao e queda de rede).
 2. Wake-on-LAN e configuração da placa Ethernet.
 3. Validar inicialização automática após login no Windows.
 4. Validar HTTPS no iPhone e avaliar passkeys em hostname estavel.
