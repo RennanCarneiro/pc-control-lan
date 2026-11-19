@@ -19,9 +19,21 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 
 ## Abrir aplicativos pelo iPhone
 
-A seção **Aplicativos** detecta os programas que o ECHO possui instalados e mostra o botão **Abrir** apenas para os disponíveis. Os IDs autorizados são **Visual Studio Code, Spotify, Google Chrome, Microsoft Edge, Bloco de Notas, Discord, Steam, Mozilla Firefox e VLC Media Player**. A lista é fixa e pode ser expandida conscientemente no código, em vez de expor qualquer executável encontrado no PC. Uma confirmação é exigida antes de enviar o comando.
+A seção **Aplicativos** mantém uma lista estrita de **48 opções aprovadas**, elaborada a partir do inventário local do ECHO (300 registros de atalhos, Menu Iniciar e programas instalados). Entre elas estão:
 
-O botão **Fechar** só fica disponível quando há uma janela principal visível do programa. Ao utilizá-lo, o servidor identifica o processo pelo **caminho exato do executável aprovado** e solicita o fechamento normal por **WM_CLOSE** (API Win32), sem usar `taskkill /F`, `kill()` ou `terminate()`. O Windows pode exibir uma confirmação para salvar arquivos ou o programa pode permanecer em segundo plano; a API retorna que *solicitou* o fechamento, e não que o processo necessariamente terminou. **Salve seu trabalho antes de fechar pelo iPhone**.
+- **Desenvolvimento:** VS Code, DBeaver, Positron, Docker Desktop, Git GUI e MATLAB R2026b.
+- **Navegadores e comunicação:** Brave, Chrome, Edge, Firefox, Discord, Fluxer e WhatsApp.
+- **Criação e escritório:** Krita, LibreOffice (Writer, Calc, Impress, Base, Draw, Math), ChatGPT, OneDrive, Paint e Clipchamp.
+- **Utilitários e mídia:** Bloco de Notas, qBittorrent, NVIDIA App, VLC, Media Player, Calculadora, Relógio, Ferramenta de Captura, Fotos e Speedtest.
+- **Jogos:** Steam, Hydra, Riot Client, Rockstar Games Launcher, Xbox, Xbox Game Bar e seis jogos que o inventário associa ao Steam: Castlevania Anniversary Collection, METAL GEAR RISING, Red Dead Redemption 2, Risk of Rain 2, Skyrim Special Edition e The Witcher 3.
+
+O painel mostra apenas os **aplicativos realmente detectados**, com busca por nome/categoria e opção **Mostrar não detectados**. Uma confirmação é exigida antes de enviar cada comando. Nem todos os 48 estarão disponíveis ao mesmo tempo, e uma entrada de jogo via Steam pode solicitar instalação ou atualização antes de abrir.
+
+**Dois tipos de abertura:** aplicativos Win32 podem usar executáveis em caminhos predefinidos ou registrados no Windows; aplicativos da Microsoft Store usam apenas o AppUserModelID (AUMID) **pré-aprovado** no código. Os IDs da Store são consultados localmente via `Get-StartApps`, com cache breve. Jogos cadastrados via Steam usam somente o AppID fixo correspondente e a opção `-applaunch`; nenhum ID, URL ou caminho pode ser fornecido livremente pelo celular.
+
+O catálogo **não inclui** PowerShell, Prompt, Terminal, Regedit, serviços, scripts, instaladores/desinstaladores, ferramentas de configuração de VPN ou o próprio PC Control LAN. Alguns jogos aparecem no inventário apenas com um launcher compartilhado (por exemplo, via Hydra), portanto o painel abre o launcher, não uma suposta execução direta impossível de validar pelo registro. A lista continua fixa em `app_launcher.py` e só deve crescer após revisão.
+
+O botão **Fechar** só é exibido para aplicativos Win32 cujo executável foi localizado e só fica ativo quando há uma janela principal visível. Para Microsoft Store, Steam games e aplicativos com múltiplos processos/instâncias não atribuíveis de forma segura, aparece **Apenas abrir**. Ao utilizá-lo, o servidor identifica o processo pelo **caminho exato do executável aprovado** e solicita o fechamento normal por **WM_CLOSE** (API Win32), sem usar `taskkill /F`, `kill()` ou `terminate()`. O Windows pode exibir uma confirmação para salvar arquivos ou o programa pode permanecer em segundo plano; a API retorna que *solicitou* o fechamento, e não que o processo necessariamente terminou. **Salve seu trabalho antes de fechar pelo iPhone**.
 
 O painel **não executa comandos arbitrários, scripts ou caminhos informados pelo celular**: a API recebe apenas um ID da lista fixa em `app_launcher.py`. O processo é iniciado sem shell e sem argumentos. A abertura e o fechamento do mesmo app são limitados a uma solicitação de cada tipo a cada quatro segundos, evitando ações repetidas por múltiplos toques. A API exige **HTTPS local**, sessão autenticada e cabeçalho `X-PC-Panel: 1` nos POSTs, como nas demais funções.
 
@@ -31,7 +43,7 @@ A detecção combina caminhos de instalação comuns e o registro `App Paths` do
 PC_CONTROL_APP_VSCODE=C:\Users\SeuUsuario\AppData\Local\Programs\Microsoft VS Code\Code.exe
 ```
 
-O caminho deve ser absoluto e apontar para um arquivo `.exe` existente. As variáveis opcionais seguem o padrão `PC_CONTROL_APP_VSCODE`, `PC_CONTROL_APP_SPOTIFY`, `PC_CONTROL_APP_CHROME`, `PC_CONTROL_APP_EDGE`, `PC_CONTROL_APP_NOTEPAD`, `PC_CONTROL_APP_DISCORD`, `PC_CONTROL_APP_STEAM`, `PC_CONTROL_APP_FIREFOX` e `PC_CONTROL_APP_VLC`. Apenas o usuário do PC pode alterar o `.env`, que nunca deve ser compartilhado ou enviado ao GitHub. Após editar o `.env`, reinicie o servidor e pressione **Atualizar** na seção Aplicativos.
+O caminho deve ser absoluto e apontar para um arquivo `.exe` existente. Para aplicativos Win32, a variável opcional segue o padrão `PC_CONTROL_APP_<ID_EM_MAIÚSCULAS>` (por exemplo, `PC_CONTROL_APP_DBEAVER` ou `PC_CONTROL_APP_POSITRON`), apontando para o executável de nome aprovado. Aplicativos da Store e jogos Steam são identificados por AUMID/AppID fixo, sem overrides de caminho. Apenas o usuário do PC pode alterar o `.env`, que nunca deve ser compartilhado ou enviado ao GitHub. Após editar o `.env`, reinicie o servidor e pressione **Atualizar** na seção Aplicativos.
 
 **Importante:** o servidor inicia os programas na sessão do Windows em que ele está rodando. O PC precisa estar ligado e o usuário do Windows deve ter feito login. Abrir um programa não equivale a desbloquear uma sessão bloqueada: o aplicativo pode ser iniciado, mas a tela continuará bloqueada.
 
@@ -58,6 +70,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\inventory-apps.ps1
 O script combina nomes do **Menu Iniciar**, atalhos e lista de programas do Windows. Ele **não abre programas, não executa alterações e não envia informações pela rede**. O relatório `app-inventory.json` é salvo apenas na pasta do projeto e ignorado pelo Git. **Revise-o antes de enviar**. O relatório contém nomes de aplicativos, nomes de executáveis e identificadores do Menu Iniciar, mas não caminhos completos de instalação nem credenciais.
 
 Compartilhe `app-inventory.json` na conversa para avaliarmos quais programas são apropriados para abrir/fechar pelo painel. Utilitários administrativos, desinstaladores, comandos de sistema e outros componentes sensíveis não devem ser aprovados automaticamente. A inclusão exige adicionar explicitamente cada aplicativo seguro à lista controlada em `app_launcher.py`, com testes e confirmação na interface.
+
+### Limitações da versão com inventário
+
+A relação de 300 registros foi usada **somente para seleção e revisão**, e o relatório privado `app-inventory.json` continua ignorado pelo Git. Alguns apps da Store podem não aparecer se o Windows não os registrar no `Get-StartApps`; programas Win32 instalados em pastas personalizadas podem exigir configurar o executável no `.env`. A abertura de programas da Store e de jogos deve ser validada diretamente no ECHO; o código e seus testes automatizados não substituem um teste real no Windows.
 
 ## Controles de áudio e suspensão
 
