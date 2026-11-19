@@ -38,6 +38,52 @@ const dashboard = $('#dashboard');
 const loginFeedback = $('#login-feedback');
 const actionFeedback = $('#action-feedback');
 const dialog = $('#action-dialog');
+const tabHome = $('#tab-home');
+const tabApps = $('#tab-apps');
+const homePanel = $('#panel-home');
+const appsPanel = $('#panel-apps');
+let currentSection = 'home';
+
+function setDashboardSection(section, {focus = false, refresh = false} = {}) {
+  const showApps = section === 'apps';
+  currentSection = showApps ? 'apps' : 'home';
+  homePanel.hidden = showApps;
+  appsPanel.hidden = !showApps;
+
+  tabHome.setAttribute('aria-selected', String(!showApps));
+  tabApps.setAttribute('aria-selected', String(showApps));
+  tabHome.tabIndex = showApps ? -1 : 0;
+  tabApps.tabIndex = showApps ? 0 : -1;
+  tabHome.classList.toggle('is-active', !showApps);
+  tabApps.classList.toggle('is-active', showApps);
+
+  $('#page-eyebrow').textContent = showApps ? 'BIBLIOTECA DO ECHO' : 'PAINEL DE CONTROLE';
+  $('#page-title').textContent = showApps ? 'Meus aplicativos' : 'Meu computador';
+  $('#page-subtitle').textContent = showApps
+    ? 'Abra e feche programas do Windows diretamente pelo iPhone.'
+    : 'Gerencie seu desktop de forma simples e rápida.';
+
+  if (focus) (showApps ? tabApps : tabHome).focus();
+  if (refresh && showApps && !dashboard.hidden) refreshApps();
+}
+
+tabHome.addEventListener('click', () => setDashboardSection('home'));
+tabApps.addEventListener('click', () => setDashboardSection('apps', {refresh: true}));
+[tabHome, tabApps].forEach(tab => {
+  tab.addEventListener('keydown', event => {
+    let next = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      next = tab === tabHome ? 'apps' : 'home';
+    } else if (event.key === 'Home') {
+      next = 'home';
+    } else if (event.key === 'End') {
+      next = 'apps';
+    }
+    if (!next) return;
+    event.preventDefault();
+    setDashboardSection(next, {focus: true, refresh: true});
+  });
+});
 const isSecurePanel = window.location.protocol === 'https:';
 const volumeButtons = [...document.querySelectorAll('[data-volume]')];
 let volumeRequestPending = false;
@@ -72,9 +118,9 @@ function showLogin() {
 function showDashboard() {
   loginPanel.hidden = true;
   dashboard.hidden = false;
+  setDashboardSection('home');
   refreshStatus();
   refreshVolume();
-  refreshApps();
   if (pollHandle !== null) clearInterval(pollHandle);
   pollHandle = setInterval(() => {
     refreshStatus();
