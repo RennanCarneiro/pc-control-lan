@@ -54,6 +54,7 @@ A consulta só ocorre com a seção aberta, com atualização espaçada para pou
 
 - Continuam obrigatórios login e cabeçalho de painel em comandos, com HTTPS adicional para abertura de programas e multimídia.
 - A política CSP permite scripts apenas da própria origem. O script de inicialização do tema foi movido para `frontend/theme-init.js`, evitando `unsafe-inline`.
+- A tela offline usa `offline.css` e `offline.js` externos, armazenados pelo service worker, para manter o botão de recarregar funcionando sob essa mesma política CSP.
 - Acrescentados `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e `Permissions-Policy`.
 - Auditoria rotativa em `%LOCALAPPDATA%\PCControlLAN\audit.log` (nomes das ações, sem senhas, tokens ou conteúdo de arquivos).
 - Testes unitários para mídia, telemetria e regressões de API. A automação GitHub Actions usa um runner Windows com Python 3.12 e verifica também a sintaxe JavaScript.
