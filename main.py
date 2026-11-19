@@ -19,7 +19,7 @@ import subprocess
 import sys
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from pathlib import Path
 
 import psutil
@@ -50,17 +50,23 @@ def session_digest(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def session_store() -> sqlite3.Connection:
+@contextmanager
+def session_store():
+    """Conexão curta e transacional; fecha mesmo se a operação falhar."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(SESSION_DB, timeout=10)
-    conn.execute(
-        """CREATE TABLE IF NOT EXISTS trusted_sessions (
-            token_hash TEXT PRIMARY KEY,
-            created_at INTEGER NOT NULL,
-            expires_at INTEGER NOT NULL
-        )"""
-    )
-    return conn
+    try:
+        with conn:
+            conn.execute(
+                """CREATE TABLE IF NOT EXISTS trusted_sessions (
+                    token_hash TEXT PRIMARY KEY,
+                    created_at INTEGER NOT NULL,
+                    expires_at INTEGER NOT NULL
+                )"""
+            )
+            yield conn
+    finally:
+        conn.close()
 
 
 def store_trusted_session(token: str) -> None:
