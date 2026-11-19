@@ -8,7 +8,7 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - Status de CPU, RAM, disco e tempo ligado, atualizados a cada 5 segundos.
 - Bloqueio de tela, suspensão, reinício e desligamento (com confirmação).
 - Volume do Windows: aumentar/diminuir 5% e silenciar/reativar áudio (biblioteca opcional pycaw).
-- Abrir aplicativos aprovados do Windows diretamente pelo iPhone (com confirmação e limite de repetição).
+- Abrir e solicitar fechamento normal de aplicativos aprovados do Windows diretamente pelo iPhone (com confirmação e limite de repetição).
 - Interface responsiva para celular.
 - Interface clara/escura com preferência salva.
 - HTTPS local opcional via mkcert, com sessão confiável por 30 dias e revogação dos acessos salvos.
@@ -19,9 +19,11 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 
 ## Abrir aplicativos pelo iPhone
 
-A seção **Aplicativos** detecta os programas que o ECHO possui instalados e mostra o botão **Abrir** apenas para os disponíveis. Os primeiros IDs autorizados são **Visual Studio Code, Spotify, Google Chrome, Microsoft Edge e Bloco de Notas**. Uma confirmação é exigida antes de enviar o comando.
+A seção **Aplicativos** detecta os programas que o ECHO possui instalados e mostra o botão **Abrir** apenas para os disponíveis. Os IDs autorizados são **Visual Studio Code, Spotify, Google Chrome, Microsoft Edge, Bloco de Notas, Discord, Steam, Mozilla Firefox e VLC Media Player**. A lista é fixa e pode ser expandida conscientemente no código, em vez de expor qualquer executável encontrado no PC. Uma confirmação é exigida antes de enviar o comando.
 
-O painel **não executa comandos arbitrários, scripts ou caminhos informados pelo celular**: a API recebe apenas um ID da lista fixa em `app_launcher.py`. O processo é iniciado sem shell e sem argumentos. A abertura do mesmo app é limitada a uma solicitação a cada quatro segundos, evitando janelas duplicadas por múltiplos toques. A API exige **HTTPS local**, sessão autenticada e cabeçalho `X-PC-Panel: 1` nos POSTs, como nas demais funções.
+O botão **Fechar** só fica disponível quando há uma janela principal visível do programa. Ao utilizá-lo, o servidor identifica o processo pelo **caminho exato do executável aprovado** e solicita o fechamento normal por **WM_CLOSE** (API Win32), sem usar `taskkill /F`, `kill()` ou `terminate()`. O Windows pode exibir uma confirmação para salvar arquivos ou o programa pode permanecer em segundo plano; a API retorna que *solicitou* o fechamento, e não que o processo necessariamente terminou. **Salve seu trabalho antes de fechar pelo iPhone**.
+
+O painel **não executa comandos arbitrários, scripts ou caminhos informados pelo celular**: a API recebe apenas um ID da lista fixa em `app_launcher.py`. O processo é iniciado sem shell e sem argumentos. A abertura e o fechamento do mesmo app são limitados a uma solicitação de cada tipo a cada quatro segundos, evitando ações repetidas por múltiplos toques. A API exige **HTTPS local**, sessão autenticada e cabeçalho `X-PC-Panel: 1` nos POSTs, como nas demais funções.
 
 A detecção combina caminhos de instalação comuns e o registro `App Paths` do Windows. Caso uma instalação não seja encontrada — especialmente apps instalados pela Microsoft Store — você pode configurar o caminho **localmente** no `.env`, por exemplo:
 
@@ -29,11 +31,11 @@ A detecção combina caminhos de instalação comuns e o registro `App Paths` do
 PC_CONTROL_APP_VSCODE=C:\Users\SeuUsuario\AppData\Local\Programs\Microsoft VS Code\Code.exe
 ```
 
-O caminho deve ser absoluto e apontar para um arquivo `.exe` existente. As variáveis opcionais seguem o padrão `PC_CONTROL_APP_VSCODE`, `PC_CONTROL_APP_SPOTIFY`, `PC_CONTROL_APP_CHROME`, `PC_CONTROL_APP_EDGE` e `PC_CONTROL_APP_NOTEPAD`. Apenas o usuário do PC pode alterar o `.env`, que nunca deve ser compartilhado ou enviado ao GitHub. Após editar o `.env`, reinicie o servidor e pressione **Atualizar** na seção Aplicativos.
+O caminho deve ser absoluto e apontar para um arquivo `.exe` existente. As variáveis opcionais seguem o padrão `PC_CONTROL_APP_VSCODE`, `PC_CONTROL_APP_SPOTIFY`, `PC_CONTROL_APP_CHROME`, `PC_CONTROL_APP_EDGE`, `PC_CONTROL_APP_NOTEPAD`, `PC_CONTROL_APP_DISCORD`, `PC_CONTROL_APP_STEAM`, `PC_CONTROL_APP_FIREFOX` e `PC_CONTROL_APP_VLC`. Apenas o usuário do PC pode alterar o `.env`, que nunca deve ser compartilhado ou enviado ao GitHub. Após editar o `.env`, reinicie o servidor e pressione **Atualizar** na seção Aplicativos.
 
 **Importante:** o servidor inicia os programas na sessão do Windows em que ele está rodando. O PC precisa estar ligado e o usuário do Windows deve ter feito login. Abrir um programa não equivale a desbloquear uma sessão bloqueada: o aplicativo pode ser iniciado, mas a tela continuará bloqueada.
 
-Para testar após o `git pull origin main` e reiniciar o servidor, comece pelo **Bloco de Notas** ou **Microsoft Edge**, se aparecerem como disponíveis. Os controles existentes de energia, volume, login e HTTPS permanecem separados.
+Para testar após o `git pull origin main` e reiniciar o servidor, comece pelo **Bloco de Notas**, se aparecer disponível. Abra-o pelo iPhone, deixe o arquivo vazio e depois toque em **Fechar**; evite testar com documentos não salvos. O estado **Janela aberta** é uma verificação instantânea: depois do pedido de fechamento, toque em **Atualizar** para conferir o resultado. Os controles existentes de energia, volume, login e HTTPS permanecem separados.
 
 ### Testes do lançador
 
@@ -41,7 +43,7 @@ Para testar após o `git pull origin main` e reiniciar o servidor, comece pelo *
 .\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
 ```
 
-Os testes usam simulações de processos: não abrem de verdade nenhum aplicativo e não executam comandos de suspensão/desligamento.
+Os testes usam simulações de processos e mensagens `WM_CLOSE`: não abrem ou fecham aplicativos de verdade e não executam comandos de suspensão/desligamento.
 
 ## Controles de áudio e suspensão
 
