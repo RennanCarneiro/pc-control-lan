@@ -54,7 +54,7 @@ $lines = @([System.IO.File]::ReadAllLines($envFile) | Where-Object {
 })
 $lines += "PC_CONTROL_TLS_CERT=certs/server.pem"
 $lines += "PC_CONTROL_TLS_KEY=certs/server-key.pem"
-$utf8 = New-Object System.Text.UTF8Encoding($false)
+$utf8 = [System.Text.UTF8Encoding]::new($false)
 [System.IO.File]::WriteAllLines($envFile, [string[]]$lines, $utf8)
 
 $caRoot = (& mkcert -CAROOT | Select-Object -First 1).Trim()
