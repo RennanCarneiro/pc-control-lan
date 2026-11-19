@@ -317,8 +317,10 @@ def available_apps(_: str = Depends(require_login)):
 
 
 @app.post("/api/apps/{app_id}/launch", dependencies=[Depends(require_panel_header)])
-def launch_app(app_id: str, _: str = Depends(require_login)):
+def launch_app(app_id: str, request: Request, _: str = Depends(require_login)):
     """Sem shell, comandos, argumentos ou caminho fornecido pelo iPhone."""
+    if request.url.scheme != "https":
+        raise HTTPException(status_code=403, detail="Abrir aplicativos exige HTTPS local.")
     if app_id not in APPROVED_APPS:
         raise HTTPException(status_code=404, detail="Aplicativo não autorizado.")
     try:
