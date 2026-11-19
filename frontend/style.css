@@ -469,3 +469,63 @@ button:focus-visible, input:focus-visible {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }
+
+/* Áudio: painel de controle com o mesmo visual das métricas do dashboard. */
+.volume-section { margin-top: 31px; }
+.volume-panel {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 26px;
+  padding: 20px 23px;
+}
+.volume-overview { display: flex; align-items: center; gap: 15px; flex: 1; min-width: 0; }
+.volume-symbol {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.volume-symbol svg { width: 21px; height: 21px; }
+.volume-reading { width: 100%; max-width: 320px; min-width: 0; }
+.volume-reading-top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 11px; }
+.volume-reading-top strong { font-size: 23px; font-weight: 640; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+.volume-reading-top span { font-size: 12px; color: var(--muted); }
+.volume-track { height: 5px; border-radius: 99px; background: var(--progress-track); overflow: hidden; }
+.volume-track span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--progress-fill); transition: width .15s; }
+.volume-buttons { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.volume-buttons button {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-width: 86px; min-height: 43px; padding: 9px 12px;
+  border: 1px solid var(--line-strong); border-radius: 9px;
+  background: var(--surface-raised); color: var(--text);
+  font-size: 12px; font-weight: 600;
+}
+.volume-buttons button:hover:not(:disabled) { border-color: var(--subtle); }
+.volume-buttons button[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); border-color: var(--accent); }
+.volume-buttons button svg { width: 16px; height: 16px; }
+.volume-feedback { margin-top: 11px; }
+
+@media (min-width: 851px) {
+  .action-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 641px) and (max-width: 850px) {
+  .action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .volume-panel { align-items: stretch; flex-direction: column; gap: 18px; padding: 17px; }
+  .volume-reading { max-width: none; }
+  .volume-buttons { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .volume-buttons button { min-width: 0; min-height: 46px; padding: 8px 6px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .volume-track span { transition: none; }
+}
