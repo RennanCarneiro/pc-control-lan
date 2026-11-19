@@ -713,3 +713,153 @@ button:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .dashboard-tab { transition: none; }
 }
+
+/* v1.0-rc1: módulos compactos na aba Painel. */
+.media-section, .favorites-section, .routines-section { margin-top: 31px; }
+.media-panel {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.media-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  gap: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 650;
+}
+.media-panel button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent); }
+.media-panel svg { width: 19px; height: 19px; flex-shrink: 0; }
+
+.favorites-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.favorite-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  min-width: 0;
+  min-height: 65px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  color: var(--text);
+  text-align: left;
+}
+.favorite-shortcut:hover:not(:disabled) { border-color: var(--accent); }
+.favorite-shortcut .app-monogram { width: 35px; height: 35px; font-size: 11px; }
+.favorite-shortcut strong { font-size: 12px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.favorites-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 15px 17px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.app-favorite {
+  width: 35px;
+  height: 36px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 23px;
+  line-height: 1;
+}
+.app-favorite[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.app-favorite:hover:not(:disabled) { color: var(--accent); }
+.routines-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.routine-tile {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 16px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-width: 0;
+}
+.routine-tile:hover:not(:disabled) { border-color: var(--accent); }
+.routine-icon {
+  display: grid;
+  place-items: center;
+  width: 43px;
+  height: 43px;
+  border-radius: 11px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  flex-shrink: 0;
+  font-size: 21px;
+}
+.routine-tile span:last-child { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.routine-tile strong { font-size: 13px; font-weight: 660; }
+.routine-tile small { font-size: 11px; color: var(--muted); line-height: 1.4; }
+
+.routine-settings { margin-top: 13px; border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 12px 15px; }
+.routine-settings summary { color: var(--muted); font-size: 12px; cursor: pointer; font-weight: 600; }
+.routine-settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; margin: 15px 0; }
+.routine-settings fieldset { border: 1px solid var(--line); border-radius: 9px; padding: 12px; min-width: 0; }
+.routine-settings legend { font-size: 12px; font-weight: 650; padding: 0 4px; }
+.routine-settings fieldset label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; margin-top: 9px; color: var(--muted); }
+.routine-settings select { width: 100%; height: 40px; border-radius: 8px; border: 1px solid var(--line-strong); padding: 7px; color: var(--text); background: var(--surface-raised); font-size: 12px; }
+
+.advanced-monitoring {
+  margin-top: 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.advanced-monitoring > summary { padding: 16px 18px; cursor: pointer; color: var(--text); font-size: 13px; font-weight: 660; }
+.advanced-monitoring > summary span { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.advanced-inner { padding: 5px 18px 18px; }
+.advanced-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.advanced-metric { min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 7px; }
+.advanced-metric > span { color: var(--muted); font-size: 11px; }
+.advanced-metric > strong { font-size: 17px; font-weight: 680; overflow-wrap: anywhere; }
+.advanced-metric > small { color: var(--muted); font-size: 10px; line-height: 1.45; }
+.advanced-process-grids { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 21px; margin-top: 18px; }
+.advanced-process-grids h3 { font-size: 12px; margin: 0 0 9px; font-weight: 670; }
+.advanced-process-list { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+.advanced-process { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 11px; font-size: 11px; }
+.advanced-process + .advanced-process { border-top: 1px solid var(--line); }
+.advanced-process span { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--muted); }
+.advanced-process strong { white-space: nowrap; font-size: 11px; font-variant-numeric: tabular-nums; }
+.advanced-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 13px; margin-top: 15px; }
+.advanced-footer span { color: var(--muted); font-size: 11px; }
+
+@media (max-width: 850px) {
+  .advanced-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .favorites-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .media-panel { padding: 9px; gap: 7px; }
+  .media-panel button { flex-direction: column; gap: 4px; min-height: 63px; font-size: 11px; }
+  .media-panel svg { width: 19px; height: 19px; }
+  .routines-grid, .routine-settings-fields, .advanced-process-grids { grid-template-columns: 1fr; }
+  .routines-grid { gap: 9px; }
+  .advanced-metric { padding: 10px; }
+  .advanced-metric > strong { font-size: 14px; }
+}
+@media (max-width: 380px) {
+  .app-card { flex-wrap: wrap; }
+  .app-description { min-width: 110px; }
+  .app-actions { width: 100%; justify-content: flex-end; }
+}
