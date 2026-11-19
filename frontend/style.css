@@ -655,3 +655,61 @@ button:focus-visible, input:focus-visible {
   .app-search-label { width: 100%; }
   .apps-toggle { padding-bottom: 0; }
 }
+
+/* Navegação interna: o Painel permanece compacto; catálogo em aba própria. */
+.dashboard-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px;
+  margin: -9px 0 24px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.dashboard-tab {
+  min-height: 43px;
+  min-width: 143px;
+  padding: 10px 17px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.dashboard-tab svg { width: 17px; height: 17px; flex-shrink: 0; }
+.dashboard-tab.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--line-strong);
+}
+.dashboard-tab:hover:not(.is-active) {
+  background: var(--bg);
+  color: var(--text);
+}
+#panel-apps .applications-section { margin-top: 0; }
+
+@media (max-width: 640px) {
+  .dashboard-tabs {
+    width: 100%;
+    margin: -5px 0 23px;
+  }
+  .dashboard-tab {
+    min-width: 0;
+    flex: 1;
+    padding: 11px 10px;
+    min-height: 46px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tab { transition: none; }
+}
