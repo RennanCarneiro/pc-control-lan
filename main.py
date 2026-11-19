@@ -36,6 +36,7 @@ from app_launcher import (
     ApplicationUnavailable,
     LaunchRateLimited,
     launch_approved_app,
+    close_approved_app,
     list_approved_apps,
 )
 
@@ -331,6 +332,29 @@ def launch_app(app_id: str, request: Request, _: str = Depends(require_login)):
         LOGGER.warning("Abertura de aplicativo falhou para ID %s: %s", app_id, exc)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return {"message": f"Solicitação para abrir {name} enviada ao ECHO."}
+
+
+@app.post("/api/apps/{app_id}/close", dependencies=[Depends(require_panel_header)])
+def close_app(app_id: str, request: Request, _: str = Depends(require_login)):
+    """Solicita fechamento normal de janelas de aplicativos permitidos."""
+    if request.url.scheme != "https":
+        raise HTTPException(status_code=403, detail="Fechar aplicativos exige HTTPS local.")
+    if app_id not in APPROVED_APPS:
+        raise HTTPException(status_code=404, detail="Aplicativo não autorizado.")
+    try:
+        name, count = close_approved_app(app_id)
+    except LaunchRateLimited as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except ApplicationUnavailable as exc:
+        LOGGER.warning("Fechamento de aplicativo falhou para ID %s: %s", app_id, exc)
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    return {
+        "message": (
+            f"Fechamento solicitado para {name} ({count} janela(s)). "
+            "O programa pode pedir confirmação para salvar o trabalho."
+        ),
+        "windows_notified": count,
+    }
 
 
 @app.get("/api/volume")
