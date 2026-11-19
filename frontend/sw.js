@@ -1,11 +1,13 @@
 // PC Control LAN — PWA com cache restrito a arquivos públicos da interface.
 // Nunca armazene /api/*, cookies, respostas autenticadas ou dados do computador.
-const CACHE_NAME = 'pc-control-shell-v8';
+const CACHE_NAME = 'pc-control-shell-v9';
 const STATIC_ASSETS = [
   '/static/theme-init.js?v=1',
   '/static/style.css?v=13',
   '/static/app.js?v=13',
   '/static/offline.html',
+  '/static/offline.css?v=1',
+  '/static/offline.js?v=1',
   '/static/icons/icon-192.png?v=2',
   '/static/icons/icon-512.png?v=2'
 ];
