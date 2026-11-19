@@ -11,3 +11,6 @@ certs/
 *.sqlite3-journal
 *.sqlite3-wal
 *.sqlite3-shm
+
+# Inventario privado do PC (gerado localmente)
+app-inventory.json
