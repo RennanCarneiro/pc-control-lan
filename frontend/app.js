@@ -3,6 +3,7 @@ const loginPanel = $('#login-panel');
 const dashboard = $('#dashboard');
 const loginFeedback = $('#login-feedback');
 const actionFeedback = $('#action-feedback');
+const dialog = $('#action-dialog');
 let pollHandle = null;
 
 async function api(path, options = {}) {
@@ -37,9 +38,9 @@ function showDashboard() {
 }
 
 function setMetric(name, value) {
-  `#${name}-value`;
-  $(`#${name}-value`).textContent = Number(value).toFixed(1).replace(/\.0$/, '');
-  $(`#${name}-bar`).style.width = `${Math.max(0, Math.min(100, value))}%`;
+  const rounded = Number(value);
+  $(`#${name}-value`).textContent = rounded.toFixed(1).replace(/\.0$/, '');
+  $(`#${name}-bar`).style.width = `${Math.max(0, Math.min(100, rounded))}%`;
 }
 
 function humanUptime(total) {
@@ -54,19 +55,23 @@ async function refreshStatus() {
     const s = await api('/api/status');
     $('#computer-name').textContent = s.hostname;
     $('#system-name').textContent = s.system;
-    $('#connection-text').textContent = 'Conectado ao desktop';
+    $('#connection-text').textContent = 'Conectado';
+    $('#connection-area').classList.remove('offline');
     setMetric('cpu', s.cpu_percent);
     setMetric('ram', s.memory_percent);
     setMetric('disk', s.disk_percent);
-    $('#ram-total').textContent = `${s.memory_total_gb} GB instalados`;
+    $('#ram-total').textContent = `${s.memory_total_gb} GB de RAM instalada`;
     $('#uptime-value').textContent = humanUptime(s.uptime_seconds);
+    $('#last-sync').textContent = 'Atualizado agora';
   } catch (error) {
     if (error.status === 401) {
       showLogin();
       loginFeedback.textContent = 'Sessão encerrada. Entre novamente.';
       return;
     }
-    $('#connection-text').textContent = 'Sem resposta do desktop';
+    $('#connection-text').textContent = 'Sem conexão';
+    $('#connection-area').classList.add('offline');
+    $('#last-sync').textContent = 'Falha ao atualizar';
   }
 }
 
@@ -91,21 +96,65 @@ $('#login-form').addEventListener('submit', async (event) => {
 });
 
 $('#logout').addEventListener('click', async () => {
-  try { await api('/api/logout', {method: 'POST'}); } catch (_) { /* limpa interface */ }
+  try { await api('/api/logout', {method: 'POST'}); }
+  catch (_) { /* encerra a sessão da interface mesmo se a rede falhar */ }
   showLogin();
   loginFeedback.textContent = '';
 });
 
-const messages = {
-  lock: 'Bloquear a tela do computador agora?',
-  restart: 'Reiniciar o PC? Salve seus arquivos antes de confirmar.',
-  shutdown: 'Desligar o PC? Salve seus arquivos antes de confirmar.'
+const actions = {
+  lock: {
+    title: 'Bloquear computador?',
+    message: 'A tela será bloqueada. Seus programas continuarão abertos.',
+    button: 'Bloquear agora'
+  },
+  restart: {
+    title: 'Reiniciar computador?',
+    message: 'Salve os arquivos antes de continuar. O Windows poderá solicitar que você feche programas.',
+    button: 'Reiniciar'
+  },
+  shutdown: {
+    title: 'Desligar computador?',
+    message: 'Salve os arquivos antes de continuar. Após desligar, o painel ficará indisponível até o PC ser ligado novamente.',
+    button: 'Desligar'
+  }
 };
+
+function confirmAction(action) {
+  const config = actions[action];
+  if (!config) return Promise.resolve(false);
+  // Fallback para navegadores sem suporte a dialog.
+  if (typeof dialog.showModal !== 'function') {
+    return Promise.resolve(window.confirm(`${config.title}\n\n${config.message}`));
+  }
+  $('#dialog-title').textContent = config.title;
+  $('#dialog-message').textContent = config.message;
+  const confirm = $('#confirm-action');
+  const cancel = $('#cancel-action');
+  confirm.textContent = config.button;
+  confirm.classList.toggle('danger', action === 'shutdown');
+
+  return new Promise(resolve => {
+    let accepted = false;
+    const onConfirm = () => { accepted = true; dialog.close(); };
+    const onCancel = () => dialog.close();
+    const onClose = () => {
+      confirm.removeEventListener('click', onConfirm);
+      cancel.removeEventListener('click', onCancel);
+      dialog.removeEventListener('close', onClose);
+      resolve(accepted);
+    };
+    confirm.addEventListener('click', onConfirm);
+    cancel.addEventListener('click', onCancel);
+    dialog.addEventListener('close', onClose);
+    dialog.showModal();
+  });
+}
 
 document.querySelectorAll('[data-action]').forEach((button) => {
   button.addEventListener('click', async () => {
     const action = button.dataset.action;
-    if (!window.confirm(messages[action])) return;
+    if (!await confirmAction(action)) return;
     actionFeedback.textContent = 'Enviando comando...';
     actionFeedback.classList.remove('success');
     button.disabled = true;
