@@ -21,12 +21,12 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 
 A seção **Aplicativos** detecta os programas que o ECHO possui instalados e mostra o botão **Abrir** apenas para os disponíveis. Os primeiros IDs autorizados são **Visual Studio Code, Spotify, Google Chrome, Microsoft Edge e Bloco de Notas**. Uma confirmação é exigida antes de enviar o comando.
 
-O painel **não executa comandos arbitrários, scripts ou caminhos informados pelo celular**: a API recebe apenas um ID da lista fixa em `app_launcher.py`. O processo é iniciado sem shell e sem argumentos. A abertura do mesmo app é limitada a uma solicitação a cada quatro segundos, evitando janelas duplicadas por múltiplos toques. A API exige sessão autenticada e cabeçalho `X-PC-Panel: 1` nos POSTs, como nas demais funções.
+O painel **não executa comandos arbitrários, scripts ou caminhos informados pelo celular**: a API recebe apenas um ID da lista fixa em `app_launcher.py`. O processo é iniciado sem shell e sem argumentos. A abertura do mesmo app é limitada a uma solicitação a cada quatro segundos, evitando janelas duplicadas por múltiplos toques. A API exige **HTTPS local**, sessão autenticada e cabeçalho `X-PC-Panel: 1` nos POSTs, como nas demais funções.
 
 A detecção combina caminhos de instalação comuns e o registro `App Paths` do Windows. Caso uma instalação não seja encontrada — especialmente apps instalados pela Microsoft Store — você pode configurar o caminho **localmente** no `.env`, por exemplo:
 
 ```dotenv
-PC_CONTROL_APP_VSCODE=C:\\Users\\SeuUsuario\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe
+PC_CONTROL_APP_VSCODE=C:\Users\SeuUsuario\AppData\Local\Programs\Microsoft VS Code\Code.exe
 ```
 
 O caminho deve ser absoluto e apontar para um arquivo `.exe` existente. As variáveis opcionais seguem o padrão `PC_CONTROL_APP_VSCODE`, `PC_CONTROL_APP_SPOTIFY`, `PC_CONTROL_APP_CHROME`, `PC_CONTROL_APP_EDGE` e `PC_CONTROL_APP_NOTEPAD`. Apenas o usuário do PC pode alterar o `.env`, que nunca deve ser compartilhado ou enviado ao GitHub. Após editar o `.env`, reinicie o servidor e pressione **Atualizar** na seção Aplicativos.
