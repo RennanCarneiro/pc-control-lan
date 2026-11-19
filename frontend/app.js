@@ -1,4 +1,38 @@
 const $ = (selector) => document.querySelector(selector);
+
+const THEME_KEY = 'pc-control-theme';
+const themeToggle = $('#theme-toggle');
+const themeColor = document.querySelector('meta[name="theme-color"]');
+
+function applyTheme(theme) {
+  const dark = theme === 'dark';
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  themeToggle.setAttribute('aria-pressed', String(dark));
+  themeToggle.setAttribute('aria-label', dark ? 'Ativar modo claro' : 'Ativar modo escuro');
+  themeToggle.title = dark ? 'Ativar modo claro' : 'Ativar modo escuro';
+  $('#theme-toggle-label').textContent = dark ? 'Claro' : 'Escuro';
+  if (themeColor) themeColor.content = dark ? '#151a17' : '#f8f8f6';
+}
+
+applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+themeToggle.addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch (_) { /* Armazenamento indisponível. */ }
+});
+
+// Sem preferência salva, acompanha mudanças no tema do sistema.
+const systemTheme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+if (systemTheme && typeof systemTheme.addEventListener === 'function') {
+  systemTheme.addEventListener('change', event => {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (_) {}
+    if (saved !== 'dark' && saved !== 'light') {
+      applyTheme(event.matches ? 'dark' : 'light');
+    }
+  });
+}
 const loginPanel = $('#login-panel');
 const dashboard = $('#dashboard');
 const loginFeedback = $('#login-feedback');
