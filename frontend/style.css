@@ -863,3 +863,240 @@ button:focus-visible, input:focus-visible {
   .app-description { min-width: 110px; }
   .app-actions { width: 100%; justify-content: flex-end; }
 }
+
+/* PC Control Tools/Gaming */
+.dashboard-tabs { width: min(100%, 710px); }
+.dashboard-tab { min-width: 0; flex: 1; padding-inline: 10px; }
+.extra-panel { display: grid; gap: 20px; }
+.extra-section {
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 19px;
+  box-shadow: var(--shadow);
+}
+.extra-section .section-heading { margin-bottom: 14px; }
+.extra-section .section-heading h2 { margin-top: 0; }
+.extra-section .section-heading p { max-width: 550px; }
+.extra-action {
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  color: var(--accent-contrast);
+  background: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  min-height: 43px;
+  padding: 10px 15px;
+}
+.extra-action:hover:not(:disabled) { background: var(--accent-hover); }
+.extra-action.secondary {
+  background: var(--surface-raised);
+  color: var(--muted);
+}
+.extra-action.secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.tool-label {
+  font-size: 12px;
+  font-weight: 610;
+  color: var(--muted);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#clipboard-text {
+  display: block;
+  width: 100%;
+  min-height: 104px;
+  resize: vertical;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text);
+  padding: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 8px 0 12px;
+}
+.tool-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.tool-form-grid.thresholds { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.tool-label > select, .tool-label > input,
+.inline-tools > select {
+  min-width: 0;
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 13px;
+  padding: 8px 10px;
+}
+.inline-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 11px 0;
+}
+.inline-tools > select { width: auto; min-width: 155px; }
+.minor-status {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+  margin: 10px 0;
+}
+.storage-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 11px;
+}
+.drive-card {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 14px;
+  min-width: 0;
+}
+.drive-card > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 11px;
+  align-items: center;
+  font-size: 13px;
+}
+.drive-card > div:first-child span { font-size: 10px; color: var(--muted); }
+.drive-card .warning-text { color: var(--danger) !important; font-weight: 650; }
+.drive-meter {
+  background: var(--progress-track);
+  border-radius: 5px;
+  overflow: hidden;
+  height: 8px;
+  margin: 12px 0 8px;
+}
+.drive-meter span {
+  display: block;
+  height: 100%;
+  background: var(--progress-fill);
+}
+.drive-card small { font-size: 11px; color: var(--muted); line-height: 1.5; }
+.history-chart-wrap {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.history-chart-wrap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 280px;
+}
+.chart-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 13px;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 4px 0 8px;
+}
+.chart-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend span::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background: var(--accent);
+}
+.chart-legend span:nth-child(2)::before { background: var(--success); }
+.chart-legend span:nth-child(3)::before { background: var(--danger); }
+.history-chart-wrap canvas + .chart-legend { margin-top: 20px; }
+.alerts-list {
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-size: 12px;
+}
+.alerts-list.has-warning {
+  border-color: var(--danger);
+  color: var(--text);
+}
+.alerts-list p { margin: 5px 0; }
+.screenshot-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 580px;
+  object-fit: contain;
+  margin: 13px 0 0;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+.gaming-metrics {
+  display: grid;
+  grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 9px;
+}
+.gaming-games {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 10px;
+}
+.gaming-game {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  min-width: 0;
+  padding: 12px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+}
+.gaming-game > span:last-child {
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 620;
+  overflow-wrap: anywhere;
+}
+.gaming-game .app-monogram { width: 36px; height: 36px; font-size: 11px; }
+.gaming-game:hover:not(:disabled) { border-color: var(--accent); }
+
+@media (max-width: 850px) {
+  .gaming-metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .gaming-games { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .dashboard-tabs { padding: 4px; gap: 2px; }
+  .dashboard-tab {
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 10.5px;
+    padding: 7px 3px;
+    min-height: 54px;
+  }
+  .dashboard-tab svg { width: 16px; height: 16px; }
+  .extra-section { padding: 14px; }
+  .storage-grid, .tool-form-grid, .tool-form-grid.thresholds {
+    grid-template-columns: 1fr;
+  }
+  .gaming-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .gaming-games { grid-template-columns: 1fr; }
+  .history-chart-wrap { padding: 8px; }
+  .history-chart-wrap canvas { min-height: 110px; }
+}
