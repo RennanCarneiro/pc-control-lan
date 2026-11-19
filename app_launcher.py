@@ -8,6 +8,7 @@ ser configurados pelo DONO DO PC em .env, nunca pela API remota.
 from __future__ import annotations
 
 import ctypes
+import json
 import ntpath
 import os
 import subprocess
@@ -34,6 +35,11 @@ class AppSpec:
     label: str
     executable: str
     locations: tuple[tuple[str, str], ...]
+    aumid: str | None = None
+    steam_game_id: str | None = None
+    closeable: bool = True
+    extra_paths: tuple[str, ...] = ()
+    category: str = "Outros"
 
 
 APPROVED_APPS: dict[str, AppSpec] = {
@@ -102,6 +108,190 @@ APPROVED_APPS: dict[str, AppSpec] = {
             ("ProgramFiles(x86)", "VideoLAN/VLC/vlc.exe"),
         ),
     ),
+    # Programas Win32 identificados no inventário do ECHO.
+    "brave": AppSpec(
+        "Brave", "brave.exe",
+        (("ProgramFiles", "BraveSoftware/Brave-Browser/Application/brave.exe"),
+         ("ProgramFiles(x86)", "BraveSoftware/Brave-Browser/Application/brave.exe"),
+         ("LOCALAPPDATA", "BraveSoftware/Brave-Browser/Application/brave.exe")),
+        aumid="Brave", category="Navegadores",
+    ),
+    "dbeaver": AppSpec(
+        "DBeaver", "dbeaver.exe",
+        (("LOCALAPPDATA", "DBeaver/dbeaver.exe"),
+         ("ProgramFiles", "DBeaver/dbeaver.exe")),
+        category="Desenvolvimento",
+    ),
+    "docker": AppSpec(
+        "Docker Desktop", "Docker Desktop.exe",
+        (("ProgramFiles", "Docker/Docker/Docker Desktop.exe"),
+         ("ProgramFiles", "Docker/Docker/frontend/Docker Desktop.exe")),
+        aumid="Docker.DockerForWindows.Settings", closeable=False,
+        category="Desenvolvimento",
+    ),
+    "fluxer": AppSpec(
+        "Fluxer", "Fluxer.exe",
+        (("LOCALAPPDATA", "Programs/Fluxer/Fluxer.exe"),
+         ("LOCALAPPDATA", "Fluxer/Fluxer.exe")),
+        aumid="velopack.fluxer_desktop", category="Comunicação",
+    ),
+    "krita": AppSpec(
+        "Krita", "krita.exe",
+        (("ProgramFiles", "Krita (x64)/bin/krita.exe"),
+         ("ProgramFiles", "Krita/bin/krita.exe")),
+        extra_paths=(r"D:\Krita (x64)\bin\krita.exe",),
+        category="Criação",
+    ),
+    "libreoffice": AppSpec(
+        "LibreOffice", "soffice.exe",
+        (("ProgramFiles", "LibreOffice/program/soffice.exe"),
+         ("ProgramFiles(x86)", "LibreOffice/program/soffice.exe")),
+        aumid="TheDocumentFoundation.LibreOffice.Startcenter",
+        closeable=False, category="Escritório",
+    ),
+    "lowriter": AppSpec(
+        "LibreOffice Writer", "swriter.exe",
+        (("ProgramFiles", "LibreOffice/program/swriter.exe"),),
+        aumid="TheDocumentFoundation.LibreOffice.Writer",
+        closeable=False, category="Escritório",
+    ),
+    "localc": AppSpec(
+        "LibreOffice Calc", "scalc.exe",
+        (("ProgramFiles", "LibreOffice/program/scalc.exe"),),
+        aumid="TheDocumentFoundation.LibreOffice.Calc",
+        closeable=False, category="Escritório",
+    ),
+    "loimpress": AppSpec(
+        "LibreOffice Impress", "simpress.exe",
+        (("ProgramFiles", "LibreOffice/program/simpress.exe"),),
+        aumid="TheDocumentFoundation.LibreOffice.Impress",
+        closeable=False, category="Escritório",
+    ),
+    "lodraw": AppSpec(
+        "LibreOffice Draw", "sdraw.exe",
+        (("ProgramFiles", "LibreOffice/program/sdraw.exe"),),
+        aumid="TheDocumentFoundation.LibreOffice.Draw",
+        closeable=False, category="Escritório",
+    ),
+    "lobase": AppSpec(
+        "LibreOffice Base", "sbase.exe",
+        (("ProgramFiles", "LibreOffice/program/sbase.exe"),),
+        aumid="TheDocumentFoundation.LibreOffice.Base",
+        closeable=False, category="Escritório",
+    ),
+    "lomath": AppSpec(
+        "LibreOffice Math", "smath.exe",
+        (("ProgramFiles", "LibreOffice/program/smath.exe"),),
+        aumid="TheDocumentFoundation.LibreOffice.Math",
+        closeable=False, category="Escritório",
+    ),
+    "matlab": AppSpec(
+        "MATLAB R2026b", "matlab.exe",
+        (("ProgramFiles", "MATLAB/R2026b/bin/matlab.exe"),),
+        aumid="Mathworks.MATLAB.MATLAB.R2026b",
+        category="Desenvolvimento",
+    ),
+    "nvidiaapp": AppSpec(
+        "NVIDIA App", "NVIDIA App.exe",
+        (("ProgramFiles", "NVIDIA Corporation/NVIDIA App/NVIDIA App.exe"),
+         ("ProgramFiles", "NVIDIA Corporation/NVIDIA App/CEF/NVIDIA App.exe")),
+        aumid="com.nvidia.nvapp", closeable=False, category="Utilitários",
+    ),
+    "onedrive": AppSpec(
+        "OneDrive", "OneDrive.exe",
+        (("LOCALAPPDATA", "Microsoft/OneDrive/OneDrive.exe"),
+         ("ProgramFiles", "Microsoft OneDrive/OneDrive.exe"),
+         ("ProgramFiles(x86)", "Microsoft OneDrive/OneDrive.exe")),
+        aumid="Microsoft.SkyDrive.Desktop", closeable=False,
+        category="Escritório",
+    ),
+    "positron": AppSpec(
+        "Positron", "Positron.exe",
+        (("LOCALAPPDATA", "Programs/Positron/Positron.exe"),
+         ("LOCALAPPDATA", "Positron/Positron.exe")),
+        aumid="Posit.Positron", category="Desenvolvimento",
+    ),
+    "qbittorrent": AppSpec(
+        "qBittorrent", "qbittorrent.exe",
+        (("ProgramFiles", "qBittorrent/qbittorrent.exe"),),
+        extra_paths=(r"D:\qBittorrent\qbittorrent.exe",),
+        category="Utilitários",
+    ),
+    "hydra": AppSpec(
+        "Hydra", "Hydra.exe",
+        (("LOCALAPPDATA", "Programs/Hydra/Hydra.exe"),
+         ("LOCALAPPDATA", "Hydra/Hydra.exe"),
+         ("ProgramFiles", "Hydra/Hydra.exe")),
+        aumid="gg.hydralauncher.hydra",
+        category="Jogos",
+    ),
+    "riot": AppSpec(
+        "Riot Client", "RiotClientServices.exe",
+        (("ProgramFiles", "Riot Games/Riot Client/RiotClientServices.exe"),),
+        extra_paths=(r"C:\Riot Games\Riot Client\RiotClientServices.exe",),
+        closeable=False, category="Jogos",
+    ),
+    "rockstar": AppSpec(
+        "Rockstar Games Launcher", "Launcher.exe",
+        (("ProgramFiles", "Rockstar Games/Launcher/Launcher.exe"),
+         ("ProgramFiles(x86)", "Rockstar Games/Launcher/Launcher.exe")),
+        closeable=False, category="Jogos",
+    ),
+    "gitgui": AppSpec(
+        "Git GUI", "git-gui.exe",
+        (("ProgramFiles", "Git/cmd/git-gui.exe"),
+         ("ProgramFiles", "Git/mingw64/bin/git-gui.exe")),
+        closeable=False, category="Desenvolvimento",
+    ),
+    "mediaplayer": AppSpec(
+        "Windows Media Player", "wmplayer.exe",
+        (("ProgramFiles", "Windows Media Player/wmplayer.exe"),
+         ("ProgramFiles(x86)", "Windows Media Player/wmplayer.exe")),
+        aumid="Microsoft.Windows.MediaPlayer32",
+        category="Mídia",
+    ),
+    # Aplicativos da Microsoft Store; só abrir. Processos de host são compartilhados
+    # e não seria seguro fechá-los por nome de executável.
+    "chatgpt": AppSpec("ChatGPT", "", (),
+        aumid="OpenAI.Codex_2p2nqsd0c76g0!App", closeable=False, category="Escritório"),
+    "whatsapp": AppSpec("WhatsApp", "", (),
+        aumid="5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App", closeable=False, category="Comunicação"),
+    "calculator": AppSpec("Calculadora", "", (),
+        aumid="Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", closeable=False, category="Utilitários"),
+    "clock": AppSpec("Relógio", "", (),
+        aumid="Microsoft.WindowsAlarms_8wekyb3d8bbwe!App", closeable=False, category="Utilitários"),
+    "paint": AppSpec("Paint", "", (),
+        aumid="Microsoft.Paint_8wekyb3d8bbwe!App", closeable=False, category="Criação"),
+    "snipping": AppSpec("Ferramenta de Captura", "", (),
+        aumid="Microsoft.ScreenSketch_8wekyb3d8bbwe!App", closeable=False, category="Utilitários"),
+    "photos": AppSpec("Fotos", "", (),
+        aumid="Microsoft.OneDrive.Photos_8wekyb3d8bbwe!OneDrive.App",
+        closeable=False, category="Mídia"),
+    "clipchamp": AppSpec("Clipchamp", "", (),
+        aumid="Clipchamp.Clipchamp_yxz26nhyzhsrt!App", closeable=False, category="Criação"),
+    "speedtest": AppSpec("Speedtest", "", (),
+        aumid="Ookla.SpeedtestbyOokla_43tkc6nmykmb6!App",
+        closeable=False, category="Utilitários"),
+    "xbox": AppSpec("Xbox", "", (),
+        aumid="Microsoft.GamingApp_8wekyb3d8bbwe!Microsoft.Xbox.App",
+        closeable=False, category="Jogos"),
+    "gamebar": AppSpec("Xbox Game Bar", "", (),
+        aumid="Microsoft.XboxGamingOverlay_8wekyb3d8bbwe!App",
+        closeable=False, category="Jogos"),
+    # Jogos com Steam AppID presente no inventário. Sempre via Steam;
+    # nunca recebe URL arbitrária e não permite fechar o jogo remotamente.
+    "game_castlevania": AppSpec("Castlevania Anniversary Collection", "", (),
+        steam_game_id="1018010", closeable=False, category="Jogos"),
+    "game_metalgear": AppSpec("METAL GEAR RISING", "", (),
+        steam_game_id="235460", closeable=False, category="Jogos"),
+    "game_rdr2": AppSpec("Red Dead Redemption 2", "", (),
+        steam_game_id="1174180", closeable=False, category="Jogos"),
+    "game_ror2": AppSpec("Risk of Rain 2", "", (),
+        steam_game_id="632360", closeable=False, category="Jogos"),
+    "game_skyrim": AppSpec("Skyrim Special Edition", "", (),
+        steam_game_id="489830", closeable=False, category="Jogos"),
+    "game_witcher3": AppSpec("The Witcher 3", "", (),
+        steam_game_id="292030", closeable=False, category="Jogos"),
     "notepad": AppSpec(
         "Bloco de Notas",
         "notepad.exe",
