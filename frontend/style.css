@@ -461,3 +461,11 @@ button:focus-visible, input:focus-visible {
 .security-options button:hover {
   background: var(--danger-soft);
 }
+
+/* Em modo app, respeita o recorte superior e a barra inferior do iPhone. */
+@media (display-mode: standalone) {
+  .app-shell {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
