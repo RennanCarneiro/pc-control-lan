@@ -76,6 +76,15 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 403)
         command.assert_not_called()
 
+    def test_pages_have_no_inline_scripts_or_retry_handlers(self):
+        index = (main.BASE_DIR / "frontend" / "index.html").read_text(encoding="utf-8")
+        offline = (main.BASE_DIR / "frontend" / "offline.html").read_text(encoding="utf-8")
+        self.assertNotIn("<script>", index)
+        self.assertNotIn("<style>", offline)
+        self.assertNotIn("onclick=", offline)
+        self.assertIn('src="/static/theme-init.js?v=1"', index)
+        self.assertIn('src="/static/offline.js?v=1"', offline)
+
     def test_security_headers_and_no_api_caching(self):
         response = self.client.get("/api/status")
         self.assertEqual(response.status_code, 200)
