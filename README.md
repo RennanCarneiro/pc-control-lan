@@ -14,8 +14,15 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - HTTPS local opcional via mkcert, com sessão confiável por 30 dias e revogação dos acessos salvos.
 - Inicialização automática após login no Windows (script de instalação incluído).
 - PWA para iPhone com icone proprio, modo standalone e tela offline segura.
+- Navegação em duas abas: **Painel** para controles e desempenho; **Aplicativos** para o catálogo pesquisável.
 
 **Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado diretamente pela PWA (Wake-on-LAN usa app próprio no iPhone), controle da tela e acesso fora da LAN.
+
+## Navegação em abas
+
+Na tela inicial da PWA, o menu de duas abas permite alternar entre **Painel** (status do ECHO, bloqueio/suspensão/energia, áudio e desempenho) e **Aplicativos** (busca, filtro, abertura e fechamento dos programas autorizados). A lista de apps não ocupa mais espaço na tela principal: é obtida ao abrir a aba **Aplicativos**, sem navegar para uma página externa ou perder a sessão.
+
+Os botões de aba são acessíveis pelo toque e pelo teclado (setas esquerda/direita, Home e End). Não é necessário instalar novamente a PWA após atualizar os arquivos e reiniciar o servidor; abra-a novamente e, se necessário, encerre e reabra para atualizar o cache.
 
 ## Abrir aplicativos pelo iPhone
 
