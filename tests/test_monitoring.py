@@ -64,6 +64,31 @@ class MonitoringTests(unittest.TestCase):
         self.assertEqual(run.call_args.kwargs["timeout"], 2.5)
         self.assertFalse(run.call_args.kwargs["shell"])
 
+    def test_advanced_snapshot_prefers_libre_hardware_monitor(self):
+        reading = {"temperature_c": 56.8, "sensor": "Core (Tctl/Tdie)",
+                   "source": "Libre Hardware Monitor"}
+        with patch("monitoring.read_cpu_temperature", return_value=reading):
+            with patch("monitoring._system_temperature") as fallback:
+                with patch("monitoring._network_rates", return_value={}):
+                    with patch("monitoring._top_processes", return_value={}):
+                        with patch("monitoring._gpu_snapshot", return_value=None):
+                            snapshot = monitoring.advanced_snapshot()
+        self.assertEqual(snapshot["cpu_temperature_c"], 56.8)
+        self.assertEqual(snapshot["cpu_temperature_source"], "Libre Hardware Monitor")
+        self.assertEqual(snapshot["cpu_temperature_sensor"], "Core (Tctl/Tdie)")
+        fallback.assert_not_called()
+
+    def test_advanced_snapshot_falls_back_without_lhm(self):
+        with patch("monitoring.read_cpu_temperature", return_value=None):
+            with patch("monitoring._system_temperature", return_value=47.1):
+                with patch("monitoring._network_rates", return_value={}):
+                    with patch("monitoring._top_processes", return_value={}):
+                        with patch("monitoring._gpu_snapshot", return_value=None):
+                            snapshot = monitoring.advanced_snapshot()
+        self.assertEqual(snapshot["cpu_temperature_c"], 47.1)
+        self.assertEqual(snapshot["cpu_temperature_source"], "Sistema")
+        self.assertIsNone(snapshot["cpu_temperature_sensor"])
+
     def test_missing_cpu_temperature_is_reported_as_none(self):
         with patch.object(monitoring.psutil, "sensors_temperatures",
                           create=True, return_value={}):
