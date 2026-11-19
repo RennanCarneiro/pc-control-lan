@@ -40,45 +40,59 @@ const actionFeedback = $('#action-feedback');
 const dialog = $('#action-dialog');
 const tabHome = $('#tab-home');
 const tabApps = $('#tab-apps');
+const tabTools = $('#tab-tools');
+const tabGaming = $('#tab-gaming');
 const homePanel = $('#panel-home');
 const appsPanel = $('#panel-apps');
+const toolsPanel = $('#panel-tools');
+const gamingPanel = $('#panel-gaming');
+const DASHBOARD_TABS = Object.freeze({
+  home: [tabHome, homePanel],
+  apps: [tabApps, appsPanel],
+  tools: [tabTools, toolsPanel],
+  gaming: [tabGaming, gamingPanel]
+});
 let currentSection = 'home';
 
 function setDashboardSection(section, {focus = false, refresh = false} = {}) {
-  const showApps = section === 'apps';
-  currentSection = showApps ? 'apps' : 'home';
-  homePanel.hidden = showApps;
-  appsPanel.hidden = !showApps;
+  const target = Object.hasOwn(DASHBOARD_TABS, section) ? section : 'home';
+  currentSection = target;
+  for (const [key, [tab, panel]] of Object.entries(DASHBOARD_TABS)) {
+    const selected = key === target;
+    tab.setAttribute('aria-selected', String(selected));
+    tab.tabIndex = selected ? 0 : -1;
+    tab.classList.toggle('is-active', selected);
+    panel.hidden = !selected;
+  }
 
-  tabHome.setAttribute('aria-selected', String(!showApps));
-  tabApps.setAttribute('aria-selected', String(showApps));
-  tabHome.tabIndex = showApps ? -1 : 0;
-  tabApps.tabIndex = showApps ? 0 : -1;
-  tabHome.classList.toggle('is-active', !showApps);
-  tabApps.classList.toggle('is-active', showApps);
+  const captions = {
+    home: ['PAINEL DE CONTROLE', 'Meu computador', 'Gerencie seu desktop de forma simples e rápida.'],
+    apps: ['BIBLIOTECA DO ECHO', 'Meus aplicativos', 'Abra e feche programas autorizados pelo iPhone.'],
+    tools: ['FERRAMENTAS DO ECHO', 'Ferramentas', 'Histórico, armazenamento e ações úteis em um só lugar.'],
+    gaming: ['JOGOS E DESEMPENHO', 'Modo Gaming', 'Jogos e estatísticas em uma tela dedicada.']
+  };
+  const [eyebrow, title, subtitle] = captions[target];
+  $('#page-eyebrow').textContent = eyebrow;
+  $('#page-title').textContent = title;
+  $('#page-subtitle').textContent = subtitle;
 
-  $('#page-eyebrow').textContent = showApps ? 'BIBLIOTECA DO ECHO' : 'PAINEL DE CONTROLE';
-  $('#page-title').textContent = showApps ? 'Meus aplicativos' : 'Meu computador';
-  $('#page-subtitle').textContent = showApps
-    ? 'Abra e feche programas do Windows diretamente pelo iPhone.'
-    : 'Gerencie seu desktop de forma simples e rápida.';
-
-  if (focus) (showApps ? tabApps : tabHome).focus();
-  if (refresh && showApps && !dashboard.hidden) refreshApps();
+  if (focus) DASHBOARD_TABS[target][0].focus();
+  if (refresh && target === 'apps' && !dashboard.hidden) refreshApps();
+  if (typeof window.PCControlExtra?.onTab === 'function') {
+    window.PCControlExtra.onTab(target, refresh);
+  }
 }
 
-tabHome.addEventListener('click', () => setDashboardSection('home'));
-tabApps.addEventListener('click', () => setDashboardSection('apps', {refresh: true}));
-[tabHome, tabApps].forEach(tab => {
+Object.entries(DASHBOARD_TABS).forEach(([name, [tab]]) => {
+  tab.addEventListener('click', () => setDashboardSection(name, {refresh: true}));
   tab.addEventListener('keydown', event => {
+    const keys = Object.keys(DASHBOARD_TABS);
+    const index = keys.indexOf(name);
     let next = null;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-      next = tab === tabHome ? 'apps' : 'home';
-    } else if (event.key === 'Home') {
-      next = 'home';
-    } else if (event.key === 'End') {
-      next = 'apps';
-    }
+    if (event.key === 'ArrowRight') next = keys[(index + 1) % keys.length];
+    else if (event.key === 'ArrowLeft') next = keys[(index - 1 + keys.length) % keys.length];
+    else if (event.key === 'Home') next = keys[0];
+    else if (event.key === 'End') next = keys[keys.length - 1];
     if (!next) return;
     event.preventDefault();
     setDashboardSection(next, {focus: true, refresh: true});
@@ -109,6 +123,9 @@ async function api(path, options = {}) {
 }
 
 function showLogin() {
+  if (typeof window.PCControlExtra?.onLogout === 'function') {
+    window.PCControlExtra.onLogout();
+  }
   loginPanel.hidden = false;
   dashboard.hidden = true;
   if (pollHandle !== null) clearInterval(pollHandle);
@@ -509,6 +526,9 @@ async function refreshApps() {
     renderAppsCatalog();
     renderFavoriteApps();
     renderRoutineDescriptions();
+    if (typeof window.PCControlExtra?.onCatalog === 'function') {
+      window.PCControlExtra.onCatalog();
+    }
   } catch (error) {
     if (dashboard.hidden) return;
     loading.textContent = 'Não foi possível carregar os aplicativos.';
