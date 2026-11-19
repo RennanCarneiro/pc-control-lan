@@ -29,10 +29,42 @@ Para acessar pelo iPhone, execute `ipconfig`, encontre o IPv4 da interface de re
 
 Para criar um atalho no iPhone: Safari → Compartilhar → Adicionar à Tela de Início.
 
+## Inicialização automática no Windows
+
+O PC Control LAN pode iniciar em segundo plano **depois que você entra na sua conta do Windows**. Não é um serviço de sistema: quando o computador estiver desligado, ele não pode receber comandos da API. Wake-on-LAN será uma etapa separada.
+
+Execute **uma vez** no PowerShell, na raiz do projeto:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1
+```
+
+Isso cria um atalho **PC Control LAN** somente na pasta Inicializar do usuário. Ele aponta para os arquivos do projeto e inicia o servidor com a janela oculta. Não solicita administrador, não abre portas no roteador e não altera regras do firewall.
+
+**Requisitos:** projeto com dependências instaladas em `.venv` e senha já gerada no arquivo `.env`. Se mudar a pasta do projeto, execute o instalador novamente para atualizar o caminho.
+
+**Como testar:** salve seu trabalho, termine o servidor manual com `Ctrl+C`, saia da sua conta do Windows e entre novamente. Depois abra `http://127.0.0.1:8765` no desktop ou o endereço IPv4 local no iPhone. Não é necessário reiniciar o computador para testar.
+
+**Logs do início automático:**
+
+```powershell
+explorer "$env:LOCALAPPDATA\PCControlLAN\logs"
+```
+
+Arquivos: `launcher.log` (tentativa de início), `server-error.log` (logs do Python/Uvicorn) e `server-out.log` (saída padrão). Eles ficam fora do Git. Se a porta 8765 já estiver ocupada, o iniciador não tentará abrir outro servidor.
+
+**Para desativar a inicialização automática:**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-autostart.ps1
+```
+
+Isso remove apenas o atalho da pasta Inicializar. Não interrompe uma instância já em execução.
+
 ## Cuidados
 
 - Prototipo voltado exclusivamente para **rede doméstica privada e confiável**: HTTP não criptografa senha nem cookies. Não use em redes públicas/compartilhadas e não exponha a porta ao mundo (roteador, encaminhamento de portas, ngrok, DNS público).
-- O serviço é iniciado manualmente. Se o PC for desligado ou reiniciado, será necessário iniciar a API novamente até configurarmos a inicialização automática.
+- O servidor pode iniciar automaticamente **após o login do usuário no Windows** (veja a seção acima); antes do login não estará disponível.
 - Salve seus documentos antes de reiniciar ou desligar. Este MVP não utiliza a opção `/f` para forçar o encerramento de aplicativos.
 - A API usa ações pré-definidas, proteção básica anti-CSRF, limitação de tentativas e cookies HttpOnly/SameSite=Strict. Isso **não substitui HTTPS e firewall**.
 - **Wake-on-LAN** exige placa de rede e BIOS/UEFI compatíveis; será implementado separadamente.
@@ -47,13 +79,14 @@ frontend/app.js        Login, gráficos e botões
 requirements.txt       Dependências
 .gitignore             Exclusão de senhas e arquivos locais
 README.md              Instruções
+scripts/                Instalar/remover inicialização automática
 ```
 
 ## Próximas etapas
 
 1. Testes no desktop Windows e Safari.
 2. Wake-on-LAN e configuração da placa Ethernet.
-3. Inicialização automática no Windows.
+3. Validar inicialização automática após login no Windows.
 4. HTTPS local e mais comandos autorizados.
 
 Projeto pessoal/educacional; comandos de energia podem exigir confirmação do Windows ou falhar dependendo das permissões.
