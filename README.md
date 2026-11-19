@@ -9,7 +9,7 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - Bloqueio de tela, reinício e desligamento (com confirmação).
 - Interface responsiva para celular.
 
-**Ainda não incluído:** ligar o PC desligado (Wake-on-LAN), controle da tela, abrir aplicativos e acesso fora da LAN.
+**Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado (Wake-on-LAN), controle da tela, abrir aplicativos e acesso fora da LAN.
 
 ## Instalação no Windows
 
@@ -61,6 +61,59 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\uninstall-autostar
 
 Isso remove apenas o atalho da pasta Inicializar. Não interrompe uma instância já em execução.
 
+## HTTPS local e login rapido no iPhone
+
+**Objetivo:** proteger a senha e permitir a opcao **Confiar neste iPhone por 30 dias**. O login de 30 dias so e oferecido em HTTPS; em HTTP, permanece a sessao atual de 8 horas. A sessao longa e armazenada por token aleatorio, com hash SHA-256 em SQLite em `%LOCALAPPDATA%\PCControlLAN`, fora do repositorio. Cookies `HttpOnly`, `SameSite=Strict` e `Secure` em HTTPS.
+
+### 1. Instalar o mkcert (uma vez no Windows)
+
+```powershell
+winget install -e --id FiloSottile.mkcert
+```
+
+Reabra o PowerShell depois da instalacao. O mkcert instala uma autoridade certificadora local no Windows e cria um certificado para o IP privado do seu PC. A ferramenta NAO configura servicos nem portas por conta propria.
+
+### 2. Gerar e ativar o certificado do PC
+
+Com o projeto atualizado via `git pull origin main`, execute no PowerShell, na pasta do projeto:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-https.ps1
+```
+
+O script pergunta qual IPv4 privado voce usa para acessar o PC pelo iPhone, gera `certs/server.pem` e `certs/server-key.pem` e configura os caminhos no `.env`. Esses arquivos sao ignorados pelo Git. Se o IP do PC mudar, execute o script de novo com o novo IPv4 para emitir novo certificado.
+
+### 3. Confiar no certificado no iPhone
+
+1. No Windows, execute `mkcert -CAROOT` para localizar o certificado publico `rootCA.pem`.
+2. Transfira **somente o `rootCA.pem`**, e NUNCA o arquivo `rootCA-key.pem`, para o seu iPhone por um canal privado. Algumas versoes do iOS podem exigir que a copia publica use extensao `.cer` para ser reconhecida como perfil de certificado.
+3. No iPhone, abra o certificado transferido e instale o perfil em **Ajustes > Geral > VPN e Gerenciamento de Dispositivo** (ou a area **Perfil Baixado** que o sistema indicar).
+4. Habilite a confianca TLS em **Ajustes > Geral > Sobre > Ajustes de Confianca dos Certificados**.
+
+**Importante:** confiar nessa autoridade no iPhone permite confiar em certificados que ela emitir. Proteja a chave privada da autoridade no Windows (`rootCA-key.pem`); nao a copie para o celular nem para o GitHub. Se voce nao confiar nessa configuracao, use apenas a sessao curta e nao ative a permanencia de 30 dias. Documentacao oficial: https://support.apple.com/102390
+
+### 4. Reiniciar o servidor e usar a conexao segura
+
+Como a porta 8765 passa a usar HTTPS, encerre o processo Python anterior. Se o PC Control estiver iniciando automaticamente, saia da sessao do Windows e entre novamente; isso reiniciara o processo em segundo plano. Abra:
+
+```text
+https://IPV4-DO-PC:8765
+```
+
+**Nao use mais `http://` depois de habilitar o TLS.** No Safari, entre uma vez com a sua senha e mantenha selecionado **Confiar neste iPhone por 30 dias**. A sessao sera lembrada por ate 30 dias, mesmo se o servidor reiniciar, a menos que voce faca logout, limpe os cookies, revogue os acessos ou o prazo termine. A opcao fica oculta em HTTP.
+
+No painel HTTPS, abra **Gerenciar dispositivos confiaveis** e escolha **Revogar acessos salvos** se perder o telefone ou quiser desconectar todos. Esta acao tambem encerra a sessao atual.
+
+**Face ID/passkeys:** ainda nao implementamos passkeys nativas; elas exigem HTTPS e um hostname estavel (RP ID). O iPhone pode oferecer preenchimento de senha com biometria pelo app Senhas da Apple, mas isso nao equivale a autenticar por passkey.
+
+### Reverter para HTTP, se necessario
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\disable-https.ps1
+```
+
+Reinicie o servidor depois. As sessoes de 30 dias nao funcionam em HTTP, e senhas trafegam sem criptografia. Reverter no PC nao remove a confianca na CA do iPhone; se nao precisar mais, remova o perfil nos Ajustes do iPhone.
+
 ## Cuidados
 
 - Prototipo voltado exclusivamente para **rede doméstica privada e confiável**: HTTP não criptografa senha nem cookies. Não use em redes públicas/compartilhadas e não exponha a porta ao mundo (roteador, encaminhamento de portas, ngrok, DNS público).
@@ -79,7 +132,7 @@ frontend/app.js        Login, gráficos e botões
 requirements.txt       Dependências
 .gitignore             Exclusão de senhas e arquivos locais
 README.md              Instruções
-scripts/                Instalar/remover inicialização automática
+scripts/                Inicialização automática e configuração HTTPS
 ```
 
 ## Próximas etapas
@@ -87,6 +140,6 @@ scripts/                Instalar/remover inicialização automática
 1. Testes no desktop Windows e Safari.
 2. Wake-on-LAN e configuração da placa Ethernet.
 3. Validar inicialização automática após login no Windows.
-4. HTTPS local e mais comandos autorizados.
+4. Validar HTTPS no iPhone e avaliar passkeys em hostname estavel.
 
 Projeto pessoal/educacional; comandos de energia podem exigir confirmação do Windows ou falhar dependendo das permissões.
