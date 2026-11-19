@@ -45,6 +45,20 @@ Para testar após o `git pull origin main` e reiniciar o servidor, comece pelo *
 
 Os testes usam simulações de processos e mensagens `WM_CLOSE`: não abrem ou fecham aplicativos de verdade e não executam comandos de suspensão/desligamento.
 
+### Descobrir aplicativos adicionais instalados no ECHO
+
+O GitHub não possui acesso à lista de programas instalados no PC. Para ampliar a lista de aplicativos aprovados com segurança, existe um inventário local e somente leitura:
+
+```powershell
+cd D:\pc-control-lan
+git pull origin main
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\inventory-apps.ps1
+```
+
+O script combina nomes do **Menu Iniciar**, atalhos e lista de programas do Windows. Ele **não abre programas, não executa alterações e não envia informações pela rede**. O relatório `app-inventory.json` é salvo apenas na pasta do projeto e ignorado pelo Git. **Revise-o antes de enviar**. O relatório contém nomes de aplicativos, nomes de executáveis e identificadores do Menu Iniciar, mas não caminhos completos de instalação nem credenciais.
+
+Compartilhe `app-inventory.json` na conversa para avaliarmos quais programas são apropriados para abrir/fechar pelo painel. Utilitários administrativos, desinstaladores, comandos de sistema e outros componentes sensíveis não devem ser aprovados automaticamente. A inclusão exige adicionar explicitamente cada aplicativo seguro à lista controlada em `app_launcher.py`, com testes e confirmação na interface.
+
 ## Controles de áudio e suspensão
 
 A partir da versão com controles de áudio, o painel oferece **Diminuir 5%**, **Silenciar / Ativar som** e **Aumentar 5%** para a saída de áudio padrão do Windows. As alterações afetam o volume geral do sistema, não apenas uma aplicação.
