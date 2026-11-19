@@ -292,7 +292,11 @@ const APP_SYMBOLS = Object.freeze({
   spotify: 'SP',
   chrome: 'CH',
   edge: 'ED',
-  notepad: 'TXT'
+  notepad: 'TXT',
+  discord: 'DS',
+  steam: 'ST',
+  firefox: 'FF',
+  vlc: 'VLC'
 });
 
 const appsList = $('#apps-list');
@@ -313,32 +317,49 @@ function createAppCard(app) {
   const name = document.createElement('strong');
   name.textContent = app.name;
   const status = document.createElement('small');
-  status.textContent = !isSecurePanel ? 'Requer HTTPS' :
-    (app.available ? 'Disponível no ECHO' : 'Não encontrado');
+  status.textContent = !isSecurePanel ? 'Requer HTTPS'
+    : (!app.available ? 'Não encontrado'
+    : (app.running ? 'Janela aberta' : 'Disponível no ECHO'));
   description.append(name, status);
 
-  const button = document.createElement('button');
-  button.className = 'app-launch';
-  button.type = 'button';
-  button.textContent = !isSecurePanel ? 'HTTPS necessário' :
-    (app.available ? 'Abrir' : 'Indisponível');
-  button.disabled = !app.available || !isSecurePanel;
-  button.setAttribute('aria-label', 'Abrir ' + app.name + ' no ECHO');
+  const controls = document.createElement('div');
+  controls.className = 'app-actions';
 
-  button.addEventListener('click', async () => {
-    if (!await confirmAction({
-      title: 'Abrir ' + app.name + '?',
-      message: 'Este aplicativo será iniciado na área de trabalho do ECHO.',
-      button: 'Abrir aplicativo'
-    })) return;
+  const openButton = document.createElement('button');
+  openButton.className = 'app-launch';
+  openButton.type = 'button';
+  openButton.textContent = app.available ? 'Abrir' : 'Indisponível';
+  openButton.disabled = !app.available || !isSecurePanel;
+  openButton.setAttribute('aria-label', 'Abrir ' + app.name + ' no ECHO');
 
-    button.disabled = true;
-    appsFeedback.textContent = 'Enviando comando ao ECHO...';
+  const closeButton = document.createElement('button');
+  closeButton.className = 'app-launch app-close';
+  closeButton.type = 'button';
+  closeButton.textContent = 'Fechar';
+  closeButton.disabled = !isSecurePanel || !app.running;
+  closeButton.setAttribute('aria-label', 'Fechar janelas de ' + app.name + ' no ECHO');
+
+  async function sendCommand(action) {
+    const closing = action === 'close';
+    const confirmed = await confirmAction({
+      title: (closing ? 'Fechar ' : 'Abrir ') + app.name + '?',
+      message: closing
+        ? 'O ECHO vai solicitar o fechamento normal das janelas. Caso existam alterações não salvas, o aplicativo poderá pedir confirmação na tela do computador. Nenhum processo será encerrado à força.'
+        : 'Este aplicativo será iniciado na área de trabalho do ECHO.',
+      button: closing ? 'Solicitar fechamento' : 'Abrir aplicativo'
+    });
+    if (!confirmed) return;
+
+    openButton.disabled = true;
+    closeButton.disabled = true;
     appsFeedback.classList.remove('success');
+    appsFeedback.textContent = 'Enviando comando ao ECHO...';
     try {
-      const result = await api('/api/apps/' + encodeURIComponent(app.id) + '/launch', {
-        method: 'POST'
-      });
+      const result = await api(
+        '/api/apps/' + encodeURIComponent(app.id) + (closing ? '/close' : '/launch'),
+        {method: 'POST'}
+      );
+      await refreshApps();
       appsFeedback.textContent = result.message;
       appsFeedback.classList.add('success');
     } catch (error) {
@@ -346,17 +367,20 @@ function createAppCard(app) {
       if (error.status === 401) {
         showLogin();
         loginFeedback.textContent = 'Sessão encerrada. Entre novamente.';
-      }
-      if (error.status === 503) {
-        refreshApps();
+      } else if (error.status === 409 || error.status === 503) {
+        await refreshApps();
         appsFeedback.textContent = error.message;
       }
     } finally {
-      button.disabled = !app.available || !isSecurePanel;
+      openButton.disabled = !app.available || !isSecurePanel;
+      closeButton.disabled = !app.running || !isSecurePanel;
     }
-  });
+  }
 
-  card.append(symbol, description, button);
+  openButton.addEventListener('click', () => sendCommand('launch'));
+  closeButton.addEventListener('click', () => sendCommand('close'));
+  controls.append(openButton, closeButton);
+  card.append(symbol, description, controls);
   return card;
 }
 
@@ -376,6 +400,10 @@ async function refreshApps() {
       loading.textContent = 'Nenhum aplicativo autorizado está disponível.';
       return;
     }
+    apps.sort((a, b) =>
+      Number(b.running) - Number(a.running) ||
+      Number(b.available) - Number(a.available)
+    );
     appsList.replaceChildren(...apps.map(createAppCard));
   } catch (error) {
     if (dashboard.hidden) return;
