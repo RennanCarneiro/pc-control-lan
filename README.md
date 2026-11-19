@@ -6,7 +6,8 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 
 - Autenticação com senha local forte e sessão em cookie HttpOnly.
 - Status de CPU, RAM, disco e tempo ligado, atualizados a cada 5 segundos.
-- Bloqueio de tela, reinício e desligamento (com confirmação).
+- Bloqueio de tela, suspensão, reinício e desligamento (com confirmação).
+- Volume do Windows: aumentar/diminuir 5% e silenciar/reativar áudio (biblioteca opcional pycaw).
 - Interface responsiva para celular.
 - Interface clara/escura com preferência salva.
 - HTTPS local opcional via mkcert, com sessão confiável por 30 dias e revogação dos acessos salvos.
@@ -14,6 +15,31 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - PWA para iPhone com icone proprio, modo standalone e tela offline segura.
 
 **Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado (Wake-on-LAN), controle da tela, abrir aplicativos e acesso fora da LAN.
+
+## Controles de áudio e suspensão
+
+A partir da versão com controles de áudio, o painel oferece **Diminuir 5%**, **Silenciar / Ativar som** e **Aumentar 5%** para a saída de áudio padrão do Windows. As alterações afetam o volume geral do sistema, não apenas uma aplicação.
+
+A dependência de áudio é **opcional**: o restante do PC Control LAN continua funcionando caso ela não esteja instalada. Para ativar os controles no Windows, execute na raiz do projeto:
+
+```powershell
+git pull origin main
+.\.venv\Scripts\python.exe -m pip install -r requirements-audio.txt
+```
+
+Depois reinicie o servidor `main.py`, usando o mesmo processo de antes. O backend devolve uma mensagem de indisponibilidade se o driver de áudio não estiver acessível ou a biblioteca estiver ausente.
+
+**Compatibilidade:** a biblioteca pycaw documenta suporte a Python 3.10–3.14 no Windows. Se seu `.venv` usar Python 3.15 e o comando falhar, não altere o ambiente nem apague o `.venv` sem antes investigar; podemos escolher uma versão de Python suportada para esta dependência.
+
+O botão **Suspender** exige confirmação e solicita o estado de suspensão ao Windows, com eventos de despertar habilitados para manter Wake-on-LAN quando o hardware permitir. A suspensão pode ser impedida por políticas de energia, permissões ou drivers. Salve seu trabalho antes de testar; o FastAPI ficará inacessível durante a suspensão e voltará a responder quando o ECHO acordar.
+
+Para executar testes de lógica sem alterar o áudio real ou suspender o PC:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Todas as rotas novas `/api/volume`, `/api/volume/{action}` e `/api/actions/suspend` exigem uma sessão autenticada; comandos POST preservam o cabeçalho de segurança `X-PC-Panel: 1`. A PWA não armazena respostas de API no cache.
 
 ## Instalação no Windows
 
@@ -153,6 +179,8 @@ frontend/sw.js         Service worker; apenas cache de arquivos publicos
 frontend/offline.html   Tela de sem conexao
 frontend/manifest.webmanifest   Metadados da PWA
 frontend/icons/         Icones PNG da PWA
+windows_controls.py    Controle de volume/suspensão no Windows
+requirements-audio.txt  Dependência opcional do áudio
 requirements.txt       Dependências
 .gitignore             Exclusão de senhas e arquivos locais
 README.md              Instruções
