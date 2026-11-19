@@ -17,10 +17,6 @@ class ApplicationLauncherTests(unittest.TestCase):
         app_launcher._LAST_CLOSE.clear()
 
     def test_catalog_contains_only_preapproved_ids(self):
-        self.assertEqual(
-            set(app_launcher.APPROVED_APPS),
-            set(app_launcher.APPROVED_APPS),
-        )
         self.assertGreaterEqual(len(app_launcher.APPROVED_APPS), 48)
         self.assertTrue({
             "brave", "dbeaver", "krita", "matlab", "positron", "qbittorrent",
