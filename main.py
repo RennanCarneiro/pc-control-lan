@@ -26,7 +26,7 @@ from pathlib import Path
 import psutil
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -34,6 +34,10 @@ from pydantic import BaseModel, Field
 from windows_controls import AudioUnavailable, change_volume, get_volume_state, suspend_windows
 from media_controls import MEDIA_KEYS, MediaUnavailable, media_command
 from monitoring import advanced_snapshot
+from storage_status import storage_snapshot
+from telemetry_history import TelemetryHistory
+from timed_actions import ScheduleError, TimedActions
+from device_tools import DeviceUnavailable, capture_desktop_jpeg, monitor_off, write_clipboard_text
 from app_launcher import (
     APPROVED_APPS,
     ApplicationUnavailable,
@@ -56,6 +60,7 @@ MAX_FAILED_LOGINS = 8
 REMEMBER_SECONDS = 30 * 24 * 60 * 60
 DATA_DIR = Path(os.environ.get("LOCALAPPDATA") or (BASE_DIR / ".local")) / "PCControlLAN"
 SESSION_DB = DATA_DIR / "remembered_sessions.sqlite3"
+HISTORY = TelemetryHistory(DATA_DIR / "telemetry.sqlite3")
 
 
 def configure_audit_logging() -> None:
@@ -167,13 +172,18 @@ async def lifespan(app: FastAPI):
     with session_store() as conn:
         conn.execute("DELETE FROM trusted_sessions WHERE expires_at <= ?", (int(time.time()),))
     psutil.cpu_percent(interval=None)
-    yield
-    SESSIONS.clear()
+    HISTORY.start()
+    try:
+        yield
+    finally:
+        HISTORY.stop()
+        SCHEDULER.stop()
+        SESSIONS.clear()
 
 
 app = FastAPI(
     title="PC Control LAN",
-    version="1.0.0-rc1",
+    version="1.1.0-rc1",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
@@ -346,6 +356,78 @@ def advanced_status(_: str = Depends(require_login)):
     return advanced_snapshot()
 
 
+@app.get("/api/storage")
+def storage_status(_: str = Depends(require_login)):
+    """Uso resumido de unidades montadas, sem leitura de arquivos."""
+    return {"drives": storage_snapshot()}
+
+
+@app.get("/api/history")
+def performance_history(
+    hours: int = Query(default=6, ge=1, le=24),
+    _: str = Depends(require_login),
+):
+    """Histórico local por até 24 horas, sem processos, IDs ou caminhos."""
+    return {"hours": hours, "points": HISTORY.history(hours)}
+
+
+@app.get("/api/tools/features")
+def tool_features(_: str = Depends(require_login)):
+    return {"screenshots_enabled": os.getenv(
+        "PC_CONTROL_SCREENSHOT_ENABLED", "0"
+    ).strip() == "1"}
+
+
+def require_secure(request: Request) -> None:
+    if request.url.scheme != "https":
+        raise HTTPException(status_code=403, detail="Esta função exige HTTPS local.")
+
+
+class ClipboardPayload(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+
+@app.post("/api/tools/monitor-off", dependencies=[Depends(require_panel_header)])
+def turn_monitor_off(request: Request, _: str = Depends(require_login)):
+    require_secure(request)
+    try:
+        monitor_off()
+    except DeviceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    LOGGER.info("Solicitação de desligamento do monitor")
+    return {"message": "Comando enviado. O monitor pode reacender com mouse ou teclado."}
+
+
+@app.post("/api/tools/clipboard", dependencies=[Depends(require_panel_header)])
+def set_remote_clipboard(
+    payload: ClipboardPayload, request: Request, _: str = Depends(require_login)
+):
+    require_secure(request)
+    try:
+        write_clipboard_text(payload.text)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except DeviceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    LOGGER.info("Área de transferência atualizada (%d caracteres)", len(payload.text))
+    return {"message": "Texto copiado para a área de transferência do ECHO."}
+
+
+@app.post("/api/tools/screenshot", dependencies=[Depends(require_panel_header)])
+def screenshot(request: Request, _: str = Depends(require_login)):
+    """Uma captura sob demanda; nunca salva disco ou ativa transmissão contínua."""
+    require_secure(request)
+    try:
+        content = capture_desktop_jpeg()
+    except DeviceUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    LOGGER.info("Captura sob demanda realizada")
+    return Response(
+        content=content, media_type="image/jpeg",
+        headers={"Cache-Control": "no-store, private", "Content-Disposition": "inline"},
+    )
+
+
 @app.post("/api/media/{action}", dependencies=[Depends(require_panel_header)])
 def take_media_action(action: str, request: Request, _: str = Depends(require_login)):
     if request.url.scheme != "https":
@@ -453,6 +535,66 @@ def issue_windows_shutdown(action: str) -> None:
             LOGGER.error("Falha no shutdown (%s): %s", result.returncode, result.stderr.strip())
     except Exception:
         LOGGER.exception("Falha ao executar o comando do Windows")
+
+
+def _execute_scheduled(action: str, apps: list[str]) -> None:
+    """Somente ações aprovadas, executadas no processo do servidor."""
+    LOGGER.info("Agendamento acionado: %s; %d aplicativos", action, len(apps))
+    if action == "shutdown":
+        issue_windows_shutdown("shutdown")
+    elif action == "suspend":
+        issue_windows_suspend()
+    elif action == "routine":
+        for app_id in apps:
+            if app_id not in APPROVED_APPS:
+                continue
+            try:
+                launch_approved_app(app_id)
+            except (ApplicationUnavailable, LaunchRateLimited):
+                LOGGER.warning("Rotina programada: aplicativo indisponível: %s", app_id)
+
+
+SCHEDULER = TimedActions(_execute_scheduled)
+
+
+class SchedulePayload(BaseModel):
+    when: str = Field(min_length=16, max_length=24)
+    action: str
+    apps: list[str] = Field(default_factory=list, max_length=4)
+
+
+@app.get("/api/schedule")
+def scheduled_status(_: str = Depends(require_login)):
+    return SCHEDULER.status()
+
+
+@app.post("/api/schedule", dependencies=[Depends(require_panel_header)])
+def create_schedule(
+    payload: SchedulePayload, request: Request, _: str = Depends(require_login)
+):
+    require_secure(request)
+    if payload.action == "routine":
+        if not payload.apps or len(set(payload.apps)) != len(payload.apps):
+            raise HTTPException(status_code=422, detail="Selecione até 4 aplicativos distintos.")
+        if any(app_id not in APPROVED_APPS for app_id in payload.apps):
+            raise HTTPException(status_code=422, detail="Aplicativo não autorizado.")
+    elif payload.action not in {"suspend", "shutdown"} or payload.apps:
+        raise HTTPException(status_code=422, detail="Agendamento não permitido.")
+    try:
+        result = SCHEDULER.create(payload.when, payload.action, payload.apps)
+    except ScheduleError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    LOGGER.info("Agendamento criado: %s", payload.action)
+    return result
+
+
+@app.delete("/api/schedule", dependencies=[Depends(require_panel_header)])
+def cancel_schedule(request: Request, _: str = Depends(require_login)):
+    require_secure(request)
+    if not SCHEDULER.cancel():
+        raise HTTPException(status_code=409, detail="Nenhum agendamento ativo.")
+    LOGGER.info("Agendamento cancelado")
+    return {"message": "Agendamento cancelado.", "active": False}
 
 
 @app.post("/api/actions/{action}", dependencies=[Depends(require_panel_header)])
