@@ -6,8 +6,7 @@ const STATIC_ASSETS = [
   '/static/app.js?v=7',
   '/static/offline.html',
   '/static/icons/icon-192.png',
-  '/static/icons/icon-512.png',
-  '/static/icons/apple-touch-icon.png'
+  '/static/icons/icon-512.png'
 ];
 const allowedStaticUrls = new Set(STATIC_ASSETS.map(path => new URL(path, self.location.origin).href));
 
