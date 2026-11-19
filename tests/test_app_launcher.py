@@ -19,7 +19,18 @@ class ApplicationLauncherTests(unittest.TestCase):
     def test_catalog_contains_only_preapproved_ids(self):
         self.assertEqual(
             set(app_launcher.APPROVED_APPS),
-            {"vscode", "spotify", "chrome", "edge", "notepad", "discord", "steam", "firefox", "vlc"},
+            set(app_launcher.APPROVED_APPS),
+        )
+        self.assertGreaterEqual(len(app_launcher.APPROVED_APPS), 48)
+        self.assertTrue({
+            "brave", "dbeaver", "krita", "matlab", "positron", "qbittorrent",
+            "chatgpt", "whatsapp", "calculator", "paint", "game_witcher3"
+        }.issubset(app_launcher.APPROVED_APPS))
+        self.assertTrue({
+            "cmd", "powershell", "regedit", "uninstall", "openvpn", "pc_control"
+        }.isdisjoint(app_launcher.APPROVED_APPS))
+        self.assertEqual(
+            len(app_launcher.APPROVED_APPS), len(set(app_launcher.APPROVED_APPS)),
         )
 
     def test_unknown_id_is_rejected_without_launching(self):
@@ -61,7 +72,7 @@ class ApplicationLauncherTests(unittest.TestCase):
             with patch("app_launcher._approved_windows", return_value={}):
                 apps = app_launcher.list_approved_apps()
         self.assertTrue(apps)
-        self.assertTrue(all(set(app) == {"id", "name", "available", "running"} for app in apps))
+        self.assertTrue(all(set(app) == {"id", "name", "available", "running", "can_close", "category", "kind"} for app in apps))
         self.assertTrue(all(not app["available"] and not app["running"] for app in apps))
 
     def test_running_status_only_when_matching_window_found(self):
@@ -71,6 +82,43 @@ class ApplicationLauncherTests(unittest.TestCase):
         by_id = {app["id"]: app for app in apps}
         self.assertTrue(by_id["edge"]["running"])
         self.assertFalse(by_id["spotify"]["running"])
+
+    def test_store_app_detected_only_by_matching_aumid(self):
+        aumid = app_launcher.APPROVED_APPS["chatgpt"].aumid
+        with patch.object(app_launcher.sys, "platform", "win32"):
+            with patch("app_launcher.resolve_app", return_value=None):
+                self.assertTrue(app_launcher.app_available("chatgpt", {aumid}))
+                self.assertFalse(app_launcher.app_available("chatgpt", {"other!App"}))
+
+    def test_launch_store_app_uses_only_whitelisted_aumid(self):
+        aumid = app_launcher.APPROVED_APPS["calculator"].aumid
+        with patch("app_launcher.resolve_app", return_value=None):
+            with patch("app_launcher._installed_aumids", return_value={aumid}):
+                with patch("app_launcher._shell_launch_aumid") as shell:
+                    with patch("app_launcher.subprocess.Popen") as spawn:
+                        self.assertEqual(
+                            app_launcher.launch_approved_app("calculator"), "Calculadora"
+                        )
+                        shell.assert_called_once_with(aumid)
+                        spawn.assert_not_called()
+
+    def test_steam_game_launches_from_fixed_id_not_remote_url(self):
+        steam_exe = Path("C:/Program Files (x86)/Steam/steam.exe")
+
+        def resolve(app_id):
+            return steam_exe if app_id == "steam" else None
+
+        with patch("app_launcher.resolve_app", side_effect=resolve):
+            with patch("app_launcher.subprocess.Popen") as spawn:
+                name = app_launcher.launch_approved_app("game_witcher3")
+        self.assertEqual(name, "The Witcher 3")
+        args, kwargs = spawn.call_args
+        self.assertEqual(args[0], [str(steam_exe), "-applaunch", "292030"])
+        self.assertFalse(kwargs["shell"])
+
+    def test_store_app_cannot_be_force_closed(self):
+        with self.assertRaises(app_launcher.ApplicationUnavailable):
+            app_launcher.close_approved_app("chatgpt")
 
     def test_unknown_close_is_rejected(self):
         with self.assertRaises(KeyError):
