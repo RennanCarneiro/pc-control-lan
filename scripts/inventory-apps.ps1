@@ -96,7 +96,7 @@ $report = [ordered]@{
 }
 
 $json = ConvertTo-Json -InputObject $report -Depth 5
-[System.IO.File]::WriteAllText($output, $json, (New-Object System.Text.UTF8Encoding($false)))
+[System.IO.File]::WriteAllText($output, $json, [System.Text.UTF8Encoding]::new($false))
 
 Write-Host ''
 Write-Host 'Inventario de programas concluido.' -ForegroundColor Green
