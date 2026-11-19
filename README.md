@@ -1,6 +1,6 @@
 # PC Control LAN
 
-**Versão no código: 1.0.0-rc1** (candidata à v1.0; validar no ECHO antes da versão estável).
+**Versão no código: 1.1.0-rc1** (candidata à v1.1; validar no ECHO antes da versão estável).
 
 Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari), no mesmo Wi-Fi/rede doméstica.
 
@@ -24,6 +24,119 @@ Painel web local para controlar um desktop **Windows 10/11** pelo iPhone (Safari
 - Cabeçalhos de segurança, CSP sem script inline, auditoria local rotativa e testes automatizados em Windows.
 
 **Ainda não incluído:** autenticação Face ID por passkeys, ligar o PC desligado diretamente pela PWA (Wake-on-LAN usa app próprio no iPhone), controle da tela e acesso fora da LAN.
+
+## Novidades da candidata à v1.1: Ferramentas e Gaming
+
+A navegação tem agora **Painel**, **Aplicativos**, **Ferramentas** e **Gaming**.
+As oito funções a seguir foram projetadas para preservar a arquitetura LAN-only
+e não introduzir shell, terminal remoto nem ações arbitrárias.
+
+### 1. Apagar o monitor
+
+Em **Ferramentas > Monitor do ECHO**, o botão envia um comando Win32
+`WM_SYSCOMMAND / SC_MONITORPOWER` para desligar a tela. Não desliga o PC,
+não suspende e não encerra programas. Um movimento de mouse/teclado pode
+reacender o monitor. Exige sessão autenticada e HTTPS.
+
+### 2. Enviar textos e links ao Windows
+
+Em **Ferramentas > Enviar texto e links**, envie até 4.000 caracteres para
+a área de transferência do usuário Windows. **Substitui o conteúdo existente**,
+mas não cola automaticamente em nenhum programa, não abre URL, não usa shell
+nem executa scripts. O texto não é salvo no servidor nem registrado no log;
+somente o número de caracteres é auditado. Exige confirmação, HTTPS e sessão.
+
+### 3. Captura de tela sob demanda — DESATIVADA por padrão
+
+Para evitar exposição involuntária de documentos, mensagens e senhas,
+**a função nasce desabilitada**. Para habilitar conscientemente no ECHO:
+
+```powershell
+cd D:\pc-control-lan
+.\.venv\Scripts\python.exe -m pip install -r requirements-screenshot.txt
+notepad .env
+```
+
+Acrescente **uma linha** ao `.env` (não duplique variáveis existentes):
+
+```env
+PC_CONTROL_SCREENSHOT_ENABLED=1
+```
+
+Reinicie o servidor. Em **Ferramentas > Captura da tela**, confirme cada
+captura. O backend captura **apenas sob demanda**, limita a imagem JPEG a
+1.280 × 900 e 2 MiB, com intervalo mínimo de 15 s; não grava a imagem no
+servidor nem faz streaming. A imagem aparece temporariamente no iPhone e é
+descartada ao trocar de aba, sair da sessão ou tocar **Limpar imagem**.
+O endpoint é POST com proteção CSRF, autenticação, HTTPS e `no-store`.
+Funciona somente com sessão Windows interativa desbloqueada e captura
+disponível no sistema. Para desligar novamente, remova a variável ou use
+`PC_CONTROL_SCREENSHOT_ENABLED=0` e reinicie o servidor.
+
+### 4. Histórico de desempenho, até 24 horas
+
+O servidor registra uma amostra por minuto de **CPU, RAM, GPU (se houver) e
+temperatura da CPU** em SQLite privado:
+`%LOCALAPPDATA%\PCControlLAN\telemetry.sqlite3`. Retém no máximo 24 h,
+sobrevive à reinicialização do servidor e envia até 300 amostras por
+consulta autenticada. O gráfico é desenhado localmente com Canvas,
+**sem CDN**, na aba Ferramentas. A coleta acontece enquanto o **servidor**
+está rodando; se o computador estiver desligado, não existem amostras desse
+intervalo. Não registra lista de processos, nomes de arquivos ou atividade
+do usuário.
+
+### 5. Agendar ações com cancelamento
+
+Na aba Ferramentas, programe **suspender**, **desligar** ou **abrir até quatro
+apps de Modo estudo/lazer** em um horário futuro entre 1 minuto e 12 horas
+(**horário local do ECHO**). Apenas **um agendamento por vez**, com confirmação
+antes de criar e opção **Cancelar**. As rotinas usam somente IDs de aplicativos
+já aprovados pelo servidor. A programação fica **somente na memória**;
+reiniciar/parar o servidor a cancela. Após iniciada a execução, não é garantido
+que o cancelamento possa impedir a ação; mantenha arquivos salvos antes de
+agendar desligamento.
+
+### 6. Modo Gaming
+
+A aba Gaming reúne CPU, RAM, GPU e temperaturas disponíveis, atalhos para
+jogos/launchers aprovados que o ECHO realmente encontra e botão
+**Executar Modo lazer**. Não controla jogos fora da lista permitida e não
+interage diretamente com anti-cheat, arquivos do jogo ou processos protegidos.
+
+### 7. Armazenamento por unidade
+
+Em Ferramentas, são mostradas as unidades montadas (como `C:` e `D:`),
+capacidade total e espaço livre. A consulta é de **metadados apenas**:
+não percorre diretórios e não permite excluir arquivos. O servidor marca
+a unidade quando está com 90%+ de uso, ou 80%+ e menos de 10 GiB livres.
+
+### 8. Alertas visuais configuráveis
+
+Os limites são salvos **no iPhone**: temperatura da CPU (padrão 85 °C),
+temperatura da GPU (85 °C) e uso de disco (90%). Em Ferramentas o painel
+mostra alertas quando dados recentes ultrapassam os limites. **Não há
+notificações push** ou monitoramento ativo no iPhone com a PWA fechada;
+a verificação ocorre ao abrir Ferramentas ou tocar **Verificar agora**.
+São avisos informativos e não substituem software de proteção térmica do PC.
+
+### Instalar e validar
+
+```powershell
+cd D:\pc-control-lan
+git pull origin main
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Reinicie o processo antigo do PC Control LAN e execute
+` .\.venv\Scripts\python.exe main.py ` (sem espaços extras no terminal).
+Feche e reabra a PWA para atualizar os arquivos do cache.
+Os controles novos exigem **HTTPS local** e a mesma autenticação existente.
+
+**Limites que permanecem:** acordar um PC totalmente desligado diretamente
+pela PWA exige um dispositivo sempre ligado na LAN para transmitir Wake-on-LAN;
+o app Simple Wake On Lan do iPhone continua sendo a alternativa atual.
+A versão ainda é uma **release candidate** até confirmar os testes no ECHO.
 
 ## Novidades da candidata à v1.0
 
