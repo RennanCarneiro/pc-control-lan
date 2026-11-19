@@ -13,8 +13,9 @@
   <link rel="apple-touch-icon" href="/static/icons/icon-192.png?v=2">
   <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png?v=2">
   <title>PC Control — Meu computador</title>
-  <link rel="stylesheet" href="/static/style.css?v=14">
-  <script defer src="/static/app.js?v=14"></script>
+  <link rel="stylesheet" href="/static/style.css?v=15">
+  <script defer src="/static/app.js?v=15"></script>
+  <script defer src="/static/tools.js?v=1"></script>
 </head>
 
 <body>
@@ -97,6 +98,20 @@
               <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
             </svg>
             Aplicativos
+          </button>
+          <button id="tab-tools" class="dashboard-tab" type="button" role="tab"
+                  aria-selected="false" aria-controls="panel-tools" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 4v16M4 12h16"/><circle cx="12" cy="12" r="9"/>
+            </svg>
+            Ferramentas
+          </button>
+          <button id="tab-gaming" class="dashboard-tab" type="button" role="tab"
+                  aria-selected="false" aria-controls="panel-gaming" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 9h12a4 4 0 0 1 4 4l-1 5a2 2 0 0 1-3 1l-3-3H9l-3 3a2 2 0 0 1-3-1l-1-5a4 4 0 0 1 4-4Z"/><path d="M8 11v5M5.5 13.5h5M16 12h.01M19 14h.01"/>
+            </svg>
+            Gaming
           </button>
         </div>
 
@@ -375,6 +390,160 @@
           </div>
           <p id="apps-feedback" class="feedback apps-feedback" role="status" aria-live="polite"></p>
         </section>
+        </div>
+
+        <div id="panel-tools" class="extra-panel" role="tabpanel" aria-labelledby="tab-tools" hidden>
+          <section class="extra-section" aria-labelledby="tool-display-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-display-title">Monitor do ECHO</h2>
+              <p>Apague a tela sem suspender o computador.</p>
+            </div></div>
+            <button id="monitor-off" type="button" class="extra-action">Apagar monitor</button>
+            <p class="feedback" id="monitor-feedback" aria-live="polite"></p>
+          </section>
+
+          <section class="extra-section" aria-labelledby="tool-clipboard-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-clipboard-title">Enviar texto e links</h2>
+              <p>Coloca texto na área de transferência do Windows, sem executar ou colar automaticamente.</p>
+            </div></div>
+            <label class="tool-label" for="clipboard-text">Texto (até 4.000 caracteres)</label>
+            <textarea id="clipboard-text" maxlength="4000" rows="3"
+                      placeholder="Cole aqui um texto ou link do iPhone..."></textarea>
+            <button id="clipboard-send" type="button" class="extra-action">Enviar ao ECHO</button>
+            <p class="feedback" id="clipboard-feedback" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="extra-section" aria-labelledby="tool-storage-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-storage-title">Armazenamento</h2>
+              <p>Unidades locais, espaço livre e avisos de capacidade.</p>
+            </div>
+            <button id="storage-refresh" type="button" class="apps-refresh">Atualizar</button></div>
+            <div id="storage-drives" class="storage-grid"><p class="apps-loading">Consultando discos...</p></div>
+            <p id="storage-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="extra-section" aria-labelledby="tool-history-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-history-title">Histórico de desempenho</h2>
+              <p>CPU, RAM, GPU e temperatura coletados a cada minuto enquanto o servidor está ligado.</p>
+            </div></div>
+            <div class="inline-tools">
+              <label class="tool-label" for="history-hours">Período</label>
+              <select id="history-hours">
+                <option value="1">Última hora</option>
+                <option value="6" selected>Últimas 6 horas</option>
+                <option value="24">Últimas 24 horas</option>
+              </select>
+              <button id="history-refresh" type="button" class="apps-refresh">Atualizar gráfico</button>
+            </div>
+            <div class="history-chart-wrap">
+              <div class="chart-legend"><span>CPU</span><span>RAM</span><span>GPU</span></div>
+              <canvas id="history-chart" width="800" height="240" role="img"
+                      aria-label="Histórico de CPU, RAM e GPU em porcentagem"></canvas>
+              <div class="chart-legend"><span>Temperatura da CPU</span></div>
+              <canvas id="history-temperature" width="800" height="170" role="img"
+                      aria-label="Histórico de temperatura da CPU em graus Celsius"></canvas>
+            </div>
+            <p id="history-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="extra-section" aria-labelledby="tool-schedule-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-schedule-title">Agendamentos</h2>
+              <p>Uma ação por vez. O ECHO precisa permanecer ligado com o PC Control LAN em execução.</p>
+            </div></div>
+            <div class="tool-form-grid">
+              <label class="tool-label" for="schedule-action">Ação
+                <select id="schedule-action">
+                  <option value="suspend">Suspender o ECHO</option>
+                  <option value="shutdown">Desligar o ECHO</option>
+                  <option value="study">Iniciar Modo estudo</option>
+                  <option value="leisure">Iniciar Modo lazer</option>
+                </select>
+              </label>
+              <label class="tool-label" for="schedule-when">Horário local do ECHO
+                <input id="schedule-when" type="datetime-local" required>
+              </label>
+            </div>
+            <div class="inline-tools">
+              <button id="schedule-create" class="extra-action" type="button">Programar ação</button>
+              <button id="schedule-cancel" class="extra-action secondary" type="button" disabled>Cancelar agendamento</button>
+            </div>
+            <p id="schedule-status" class="minor-status" role="status" aria-live="polite">Sem agendamento ativo.</p>
+            <p id="schedule-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </section>
+
+          <section class="extra-section" aria-labelledby="tool-alerts-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-alerts-title">Alertas de desempenho</h2>
+              <p>Avisos visuais quando os limites forem atingidos. Não envia notificações push.</p>
+            </div></div>
+            <div class="tool-form-grid thresholds">
+              <label class="tool-label" for="alerts-cpu">Temperatura da CPU (°C)
+                <input id="alerts-cpu" type="number" min="50" max="110" value="85">
+              </label>
+              <label class="tool-label" for="alerts-gpu">Temperatura da GPU (°C)
+                <input id="alerts-gpu" type="number" min="50" max="110" value="85">
+              </label>
+              <label class="tool-label" for="alerts-disk">Uso dos discos (%)
+                <input id="alerts-disk" type="number" min="50" max="100" value="90">
+              </label>
+            </div>
+            <div class="inline-tools">
+              <button id="alerts-save" class="apps-refresh" type="button">Salvar limites no iPhone</button>
+              <button id="alerts-check" class="apps-refresh" type="button">Verificar agora</button>
+            </div>
+            <div id="alerts-list" class="alerts-list" role="status" aria-live="polite">Nenhum alerta registrado.</div>
+          </section>
+
+          <section class="extra-section" aria-labelledby="tool-screen-title">
+            <div class="section-heading"><div>
+              <h2 id="tool-screen-title">Captura da tela</h2>
+              <p>Uma imagem sob demanda, sem transmissão contínua e sem gravação no servidor.</p>
+            </div></div>
+            <p class="minor-status" id="screenshot-note">
+              Requer habilitação explícita no ECHO e conexão HTTPS.
+            </p>
+            <div class="inline-tools">
+              <button id="screenshot-capture" class="extra-action" type="button" disabled>Capturar tela do ECHO</button>
+              <button id="screenshot-clear" class="extra-action secondary" type="button" hidden>Limpar imagem</button>
+            </div>
+            <img id="screenshot-preview" class="screenshot-preview"
+                 alt="Captura única da área de trabalho do ECHO" hidden>
+            <p id="screenshot-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </section>
+        </div>
+
+        <div id="panel-gaming" class="extra-panel" role="tabpanel" aria-labelledby="tab-gaming" hidden>
+          <section class="extra-section" aria-labelledby="gaming-title">
+            <div class="section-heading"><div>
+              <h2 id="gaming-title">Modo Gaming</h2>
+              <p>Desempenho do ECHO e atalhos para jogos/launchers autorizados.</p>
+            </div>
+            <button id="gaming-refresh" type="button" class="apps-refresh">Atualizar</button></div>
+            <div class="gaming-metrics">
+              <div class="advanced-metric"><span>CPU</span><strong id="gaming-cpu">—</strong></div>
+              <div class="advanced-metric"><span>RAM</span><strong id="gaming-ram">—</strong></div>
+              <div class="advanced-metric"><span>GPU</span><strong id="gaming-gpu">—</strong></div>
+              <div class="advanced-metric"><span>CPU · °C</span><strong id="gaming-temp">—</strong></div>
+              <div class="advanced-metric"><span>GPU · °C</span><strong id="gaming-gpu-temp">—</strong></div>
+            </div>
+            <div class="inline-tools">
+              <button id="gaming-leisure" type="button" class="extra-action">Executar Modo lazer</button>
+            </div>
+            <p id="gaming-feedback" class="feedback" role="status" aria-live="polite"></p>
+          </section>
+          <section class="extra-section" aria-labelledby="gaming-games-title">
+            <div class="section-heading"><div>
+              <h2 id="gaming-games-title">Jogos e launchers</h2>
+              <p>Somente opções aprovadas e detectadas no Windows.</p>
+            </div></div>
+            <div id="gaming-games" class="gaming-games">
+              <p class="apps-loading">Carregando jogos...</p>
+            </div>
+          </section>
         </div>
       </section>
     </main>
